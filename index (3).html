@@ -1,0 +1,2550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distribusi Wakaf — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --bg: #F4F6FA;
+    --panel: #FFFFFF;
+    --panel-tint: #F7F9FC;
+    --ink: #16213D;
+    --ink-soft: #5C6B85;
+    --ink-faint: #97A3B8;
+    --border: #E3E8F0;
+    --border-strong: #C7D0E0;
+    --green: #0E9488;
+    --green-dark: #14213D;
+    --green-soft: #E1F5F3;
+    --gold: #F2994A;
+    --gold-dark: #C9701E;
+    --gold-soft: #FDEEE0;
+    --danger: #E1493D;
+    --danger-soft: #FBE4DE;
+    --teal: #2D7D9A;
+    --navy: #101A30;
+    --navy-soft: rgba(255,255,255,.08);
+    --radius: 6px;
+    --shadow-sm: 0 1px 2px rgba(16,26,48,.06);
+    --shadow-md: 0 4px 16px rgba(16,26,48,.08);
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif; font-size:14px; line-height:1.55;
+  }
+  h1,h2,h3{ font-family:'Source Serif 4', serif; font-weight:600; margin:0; letter-spacing:-.01em; }
+  .app{ display:flex; min-height:100vh; }
+
+  /* Sidebar */
+  .sidebar{
+    width:224px; flex-shrink:0; background:var(--panel);
+    border-right:1px solid var(--border); padding:28px 0;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+  .brand{ padding:0 24px 22px; border-bottom:1px solid var(--border); margin-bottom:18px; }
+  .brand h1{ font-size:19px; color:var(--green-dark); }
+  .brand p{ margin:5px 0 0; font-size:12px; color:var(--ink-soft); letter-spacing:.02em; }
+  nav{ display:flex; flex-direction:column; gap:3px; padding:0 12px; }
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:10px 12px;
+    border-radius:var(--radius); cursor:pointer; color:var(--ink-soft);
+    font-size:14px; border-left:3px solid transparent; transition:background .12s ease, color .12s ease;
+  }
+  .nav-item:hover{ background:var(--green-soft); color:var(--green-dark); }
+  .nav-item.active{
+    background:var(--green-soft); color:var(--green-dark); font-weight:600;
+    border-left-color:var(--gold);
+  }
+  .nav-icon{ width:16px; text-align:center; opacity:.85; }
+  .sidebar-foot{ padding:0 24px; font-size:11px; color:var(--ink-faint); line-height:1.7; }
+
+  /* Main */
+  main{ flex:1; padding:32px 40px 56px; max-width:1240px; }
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between; margin-bottom:26px;
+    flex-wrap:wrap; gap:12px; padding-bottom:18px; border-bottom:1px solid var(--border);
+  }
+  .topbar h2{ font-size:25px; color:var(--green-dark); }
+  .sync-controls{ display:flex; align-items:center; gap:10px; font-size:12px; color:var(--ink-soft); }
+  button{
+    font-family:inherit; font-size:13px; font-weight:500; cursor:pointer; border-radius:var(--radius);
+    border:1px solid var(--border-strong); background:var(--panel); color:var(--ink); padding:8px 14px;
+    transition:border-color .12s ease, color .12s ease, background .12s ease;
+  }
+  button:hover{ border-color:var(--green); color:var(--green-dark); }
+  button.primary{ background:var(--green); color:#fff; border-color:var(--green); box-shadow:var(--shadow-sm); }
+  button.primary:hover{ background:var(--green-dark); border-color:var(--green-dark); }
+  button:disabled{ opacity:.5; cursor:not-allowed; }
+
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* Cards */
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; margin-bottom:28px; }
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-top:3px solid var(--green);
+    border-radius:var(--radius); padding:20px 22px; box-shadow:var(--shadow-sm);
+  }
+  .card.gold{ border-top-color:var(--gold); }
+  .card .label{ font-size:12px; color:var(--ink-soft); margin-bottom:8px; letter-spacing:.01em; }
+  .card .value{ font-family:'Source Serif 4', serif; font-size:30px; color:var(--green-dark); }
+  .card.gold .value{ color:var(--gold-dark); }
+  .card .stat-row{ display:flex; gap:16px; margin-top:12px; font-size:12px; color:var(--ink-soft); }
+  .card .stat-row b{ color:var(--ink); font-weight:600; }
+  .card .balance-line{ margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:12px; font-weight:500; }
+  .card .balance-line.ok{ color:var(--green); }
+  .card .balance-line.warn{ color:var(--danger); }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:24px 26px; margin-bottom:24px; box-shadow:var(--shadow-sm);
+  }
+  .panel h3{ font-size:16px; margin-bottom:16px; color:var(--green-dark); }
+
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th, td{ text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th{ color:var(--ink-soft); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; background:var(--panel-tint); }
+  tbody tr:hover{ background:var(--green-soft); }
+  .table-scroll{ overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius); }
+  .table-scroll table{ border:none; }
+
+  .status-pill{ display:inline-block; padding:3px 11px; border-radius:999px; font-size:12px; font-weight:500; }
+  .status-pill.delivered{ background:var(--green-soft); color:var(--green-dark); }
+  .status-pill.pending{ background:var(--gold-soft); color:var(--gold-dark); }
+  .status-pill.cancelled{ background:var(--danger-soft); color:var(--danger); }
+  .status-pill.done{ background:#DDEBF3; color:var(--teal); }
+
+  .field-row{ display:flex; gap:16px; flex-wrap:wrap; margin-bottom:18px; align-items:end; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; }
+  select, input[type=date], input[type=file], input[type=text], input[type=number]{
+    font-family:inherit; font-size:13px; padding:8px 10px; border:1px solid var(--border-strong);
+    border-radius:var(--radius); background:#fff; color:var(--ink); transition:border-color .12s ease, box-shadow .12s ease;
+  }
+  select:focus, input:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(62,110,114,.15); }
+
+  .steps{ display:flex; flex-direction:column; gap:6px; margin-bottom:22px; }
+  .step{ display:flex; gap:10px; align-items:baseline; font-size:13px; color:var(--ink-soft); }
+  .step .num{ font-family:'Source Serif 4', serif; color:var(--gold-dark); font-size:15px; }
+
+  .result-box{ border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; margin-top:16px; background:var(--panel-tint); }
+  .result-box.ok{ border-color:var(--green); background:var(--green-soft); }
+  .result-box.err{ border-color:var(--danger); background:var(--danger-soft); color:var(--danger); }
+  .muted{ color:var(--ink-soft); font-size:12px; }
+
+  .empty{ padding:40px 0; text-align:center; color:var(--ink-faint); }
+
+  /* ---- Sidebar v2 ---- */
+  .sidebar{ background:var(--navy); border-right:none; color:#EDF1F8; }
+  .brand{ display:flex; align-items:center; gap:12px; border-bottom-color:rgba(255,255,255,.12); }
+  .brand-logo{
+    width:38px; height:38px; border-radius:8px; background:rgba(255,255,255,.1);
+    display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;
+  }
+  .brand h1{ font-size:16px; color:#fff; }
+  .brand p{ color:rgba(237,242,248,.65); font-size:11px; }
+  .nav-item{ color:rgba(237,242,248,.75); border-left:3px solid transparent; }
+  .nav-item .nav-icon{ opacity:.9; }
+  .nav-item:hover{ background:var(--navy-soft); color:#fff; }
+  .nav-item.active{ background:var(--navy-soft); color:#fff; border-left-color:var(--gold); }
+  .sidebar-foot{ color:rgba(237,242,248,.55); }
+  .user-chip{ display:flex; align-items:center; gap:10px; padding:0 24px 16px; }
+  .user-avatar{
+    width:34px; height:34px; border-radius:50%; background:var(--gold); color:var(--navy);
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0;
+  }
+  .user-name{ font-size:13px; color:#fff; font-weight:500; }
+  .user-role{ font-size:11px; color:rgba(237,242,248,.6); }
+  .copyright{ padding:0 24px; opacity:.6; }
+
+  /* ---- Top header (greeting) ---- */
+  .top-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .top-header .greeting{ font-size:14px; color:var(--ink-soft); }
+  .top-icons{ display:flex; align-items:center; gap:12px; }
+  .icon-btn{
+    position:relative; width:36px; height:36px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; padding:0; font-size:15px; background:var(--panel); border:1px solid var(--border);
+  }
+  .notif-dot{ position:absolute; top:6px; right:7px; width:7px; height:7px; border-radius:50%; background:var(--danger); }
+  .avatar-chip{
+    width:36px; height:36px; border-radius:50%; background:var(--green); color:#fff; font-size:12px;
+    font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  .view-subtitle{ margin:4px 0 0; font-size:13px; color:var(--ink-soft); }
+
+  /* ---- Kartu v2 ---- */
+  .card-top{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
+  .card-icon{
+    width:38px; height:38px; border-radius:8px; background:var(--green-soft); color:var(--green-dark);
+    display:flex; align-items:center; justify-content:center; font-size:17px;
+  }
+  .card.gold .card-icon{ background:var(--gold-soft); color:var(--gold-dark); }
+  .badge-change{ font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; }
+  .badge-change.up{ background:var(--green-soft); color:var(--green-dark); }
+  .badge-change.down{ background:var(--danger-soft); color:var(--danger); }
+  .card-detail-link{
+    display:inline-block; margin-top:12px; font-size:12px; font-weight:600; color:var(--green);
+    text-decoration:none; cursor:pointer;
+  }
+  .card.gold .card-detail-link{ color:var(--gold-dark); }
+  .card-value-row{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+
+  /* ---- Laporan (riwayat) ---- */
+  .history-summary{ display:flex; gap:24px; flex-wrap:wrap; margin-bottom:20px; }
+  .history-summary .stat{ font-size:13px; color:var(--ink-soft); }
+  .history-summary .stat b{ display:block; font-family:'Source Serif 4', serif; font-size:22px; color:var(--green-dark); }
+  .placeholder-box{ text-align:center; padding:60px 20px; color:var(--ink-faint); }
+
+  /* ---- Pengajuan ---- */
+  .item-row{ display:flex; gap:12px; align-items:end; margin-bottom:10px; flex-wrap:wrap; }
+  .item-row .field{ min-width:180px; }
+  .item-row .qty-field{ min-width:100px; }
+  .item-remove-btn{ color:var(--danger); border-color:var(--danger-soft); }
+  .item-remove-btn:hover{ border-color:var(--danger); color:var(--danger); }
+  .pill-list{ display:flex; flex-wrap:wrap; gap:6px; }
+  .item-pill{
+    display:inline-block; padding:2px 10px; border-radius:999px; font-size:11px;
+    background:var(--panel-tint); border:1px solid var(--border); color:var(--ink);
+  }
+
+  /* ---- Tambah Stock ---- */
+  .stock-add-box{ margin-top:24px; padding-top:20px; border-top:1px solid var(--border); }
+  .stock-add-box h3{ font-size:15px; }
+  .stock-add-box .qty-field{ min-width:100px; }
+
+  /* ---- Lampiran (download) ---- */
+  .download-link{
+    display:inline-flex; align-items:center; gap:6px; color:var(--green); font-weight:600;
+    text-decoration:none; font-size:12px;
+  }
+  .download-link:hover{ color:var(--green-dark); text-decoration:underline; }
+  .attachment-box{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:10px 14px; border:1px solid var(--border); border-radius:var(--radius);
+    background:var(--panel-tint); margin-bottom:16px;
+  }
+  .attachment-box .attachment-name{ font-size:13px; color:var(--ink); }
+
+  .wrap-cell{ white-space:normal; min-width:220px; max-width:320px; }
+  .download-btn{
+    display:inline-flex; align-items:center; gap:6px; padding:5px 10px; font-size:12px;
+    color:var(--green); border-color:var(--green); font-weight:600;
+  }
+  .download-btn:hover{ background:var(--green-soft); }
+  .no-attachment{ color:var(--ink-faint); font-size:12px; }
+
+  /* ---- Tabel Daftar Komplain ---- */
+  #komplain-table{ table-layout:fixed; width:100%; }
+  #komplain-table th,
+  #komplain-table td{
+    white-space:normal; overflow-wrap:anywhere; vertical-align:top;
+    padding:10px 8px; font-size:12.5px;
+  }
+  #komplain-table th{ font-size:10.5px; letter-spacing:.02em; }
+  #komplain-table .wrap-cell{ min-width:0; max-width:none; }
+  #komplain-table .status-pill{ padding:3px 8px; font-size:11px; }
+  #komplain-table button{
+    width:100%; padding:6px 8px; font-size:12px; white-space:normal; line-height:1.3;
+  }
+  #komplain-table th:nth-child(1){ width:7%; }
+  #komplain-table th:nth-child(2){ width:12%; }
+  #komplain-table th:nth-child(3){ width:8%; }
+  #komplain-table th:nth-child(4){ width:15%; }
+  #komplain-table th:nth-child(5){ width:10%; }
+  #komplain-table th:nth-child(6){ width:10%; }
+  #komplain-table th:nth-child(7){ width:8%; }
+  #komplain-table th:nth-child(8){ width:7%; }
+  #komplain-table th:nth-child(9){ width:6%; }
+  #komplain-table th:nth-child(10){ width:8%; }
+  #komplain-table th:nth-child(11){ width:9%; }
+  @media (max-width: 1000px){
+    #komplain-table{ table-layout:auto; min-width:900px; }
+  }
+
+  /* ---- Notifikasi (lonceng) ---- */
+  .notif-wrap{ position:relative; }
+  .notif-badge{
+    position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 5px;
+    border-radius:999px; background:var(--danger); color:#fff; font-size:10px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; line-height:1;
+  }
+  .icon-btn.ringing{ animation:bell-shake .9s ease; }
+  @keyframes bell-shake{
+    0%,100%{ transform:rotate(0); }
+    15%{ transform:rotate(16deg); } 30%{ transform:rotate(-14deg); }
+    45%{ transform:rotate(10deg); } 60%{ transform:rotate(-7deg); } 75%{ transform:rotate(3deg); }
+  }
+  .notif-panel{
+    position:absolute; right:0; top:46px; width:340px; max-width:90vw; z-index:50;
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow-md);
+  }
+  .notif-head{
+    display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+    padding:12px 14px; border-bottom:1px solid var(--border);
+  }
+  .notif-head-actions{ display:flex; gap:6px; }
+  .notif-mini{ padding:4px 8px; font-size:11px; }
+  .notif-list{ max-height:360px; overflow-y:auto; }
+  .notif-item{ display:flex; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .notif-item:hover{ background:var(--green-soft); }
+  .notif-item.unread{ background:var(--gold-soft); }
+  .notif-item .notif-icon{ font-size:16px; line-height:1.4; }
+  .notif-item .notif-title{ font-weight:600; font-size:13px; }
+  .notif-item .notif-detail{ font-size:12px; color:var(--ink-soft); overflow-wrap:anywhere; }
+  .notif-item .notif-time{ font-size:11px; color:var(--ink-faint); margin-top:2px; }
+  .notif-empty{ padding:24px 14px; text-align:center; color:var(--ink-faint); font-size:12px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-logo">🌿</div>
+        <div>
+          <h1>Safwan Quran</h1>
+          <p>Marketplace &amp; Distribution</p>
+        </div>
+      </div>
+      <nav>
+        <div class="nav-item" data-view="dashboard"><span class="nav-icon">⌂</span> Dashboard</div>
+        <div class="nav-item active" data-view="recap"><span class="nav-icon">◉</span> Rekapitulasi</div>
+        <div class="nav-item" data-view="daily"><span class="nav-icon">▤</span> Pesanan</div>
+        <div class="nav-item" data-view="upload"><span class="nav-icon">🚚</span> Pengiriman</div>
+        <div class="nav-item" data-view="pengajuan"><span class="nav-icon">📤</span> Pengajuan</div>
+        <div class="nav-item" data-view="komplain"><span class="nav-icon">✉</span> Komplain</div>
+        <div class="nav-item" data-view="laporan"><span class="nav-icon">▦</span> Laporan</div>
+        <div class="nav-item" data-view="pengaturan"><span class="nav-icon">⚙</span> Pengaturan</div>
+      </nav>
+    </div>
+    <div class="sidebar-foot">
+      <div class="user-chip">
+        <div class="user-avatar">WA</div>
+        <div>
+          <div class="user-name">Warehouse Admin</div>
+        </div>
+      </div>
+      <div class="copyright">© 2026 Builder: Alvi Hardiansyah</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top-header">
+      <div class="greeting">Selamat datang, <strong>Warehouse Admin</strong> 👋</div>
+      <div class="top-icons">
+        <div class="notif-wrap">
+          <button class="icon-btn" id="notif-btn" title="Notifikasi" type="button">🔔<span class="notif-badge" id="notif-badge" style="display:none;">0</span></button>
+          <div class="notif-panel" id="notif-panel" style="display:none;">
+            <div class="notif-head">
+              <b>Notifikasi</b>
+              <div class="notif-head-actions">
+                <button type="button" class="notif-mini" id="notif-sound-toggle">🔊 Suara: On</button>
+                <button type="button" class="notif-mini" id="notif-mark-all">Tandai dibaca</button>
+              </div>
+            </div>
+            <div class="notif-list" id="notif-list"></div>
+          </div>
+        </div>
+        <div class="avatar-chip">WA</div>
+      </div>
+    </div>
+    <div class="topbar">
+      <div>
+        <h2 id="view-title">Rekapitulasi</h2>
+        <p class="view-subtitle" id="view-subtitle">Pantau performa distribusi dan pengiriman pesanan Anda.</p>
+      </div>
+      <div class="sync-controls">
+        <span id="last-sync">Belum sync</span>
+        <select id="export-format" style="padding:8px 10px; border:1px solid var(--border); border-radius:4px; font-family:inherit; font-size:13px;">
+          <option value="csv">CSV</option>
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="pdf">PDF</option>
+        </select>
+        <button id="export-btn">⬇ Export</button>
+        <button id="refresh-btn">⟳ Refresh</button>
+      </div>
+    </div>
+
+    <!-- ============ VIEW: DASHBOARD ============ -->
+    <section class="view" id="view-dashboard">
+      <div id="dashboard-cards" class="cards"></div>
+      <div class="panel">
+        <h3>Ringkasan cepat</h3>
+        <p class="muted">Untuk lihat rincian lengkap per bulan/kategori, buka menu <strong>Rekapitulasi</strong>. Untuk cek pesanan satu-satu, buka menu <strong>Pesanan</strong>. Untuk proses validasi status pengiriman, buka menu <strong>Pengiriman</strong>. Untuk ajukan pengeluaran barang, buka menu <strong>Pengajuan</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: REKAP ============ -->
+    <section class="view active" id="view-recap">
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="field-row" style="margin-bottom:0;">
+          <div class="field">
+            <label for="filter-month">Bulan</label>
+            <select id="filter-month"></select>
+          </div>
+          <div class="field">
+            <label for="filter-category">Kategori</label>
+            <select id="filter-category"></select>
+          </div>
+          <div class="field">
+            <label for="chart-from">Dari tanggal</label>
+            <input type="date" id="chart-from">
+          </div>
+          <div class="field">
+            <label for="chart-to">Sampai tanggal</label>
+            <input type="date" id="chart-to">
+          </div>
+        </div>
+      </div>
+      <div id="recap-cards" class="cards"></div>
+
+      <div class="panel">
+        <h3>Ketersediaan stok (Total Stock)</h3>
+        <p class="muted" style="margin-top:-8px;">Total Stock = Terkirim + Selesai + Tambah Stock manual − Permintaan Pengeluaran (dari menu Pengajuan). Dihitung kumulatif dari seluruh data, tidak mengikuti filter tanggal di atas.</p>
+        <div id="stock-cards" class="cards" style="margin-top:16px; margin-bottom:0;"></div>
+
+        <!-- Tambah Stock manual (langsung menambah Total Stock di atas) -->
+        <div class="stock-add-box">
+          <h3>Tambah Stock Siap Distribusi</h3>
+          <div class="field-row">
+            <div class="field">
+              <label for="stock-add-tanggal">Tanggal</label>
+              <input type="date" id="stock-add-tanggal">
+            </div>
+            <div class="field">
+              <label for="stock-add-kategori">Barang</label>
+              <select id="stock-add-kategori"></select>
+            </div>
+            <div class="field qty-field">
+              <label for="stock-add-qty">Qty</label>
+              <input type="number" id="stock-add-qty" min="1" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="stock-add-oleh">Ditambahkan oleh</label>
+              <input type="text" id="stock-add-oleh" placeholder="Nama...">
+            </div>
+            <div class="field" style="flex:1; min-width:220px;">
+              <label for="stock-add-keterangan">Keterangan (opsional)</label>
+              <input type="text" id="stock-add-keterangan" placeholder="mis. Stok masuk dari supplier">
+            </div>
+            <button class="primary" id="stock-add-submit">+ Tambah Stock</button>
+          </div>
+          <div id="stock-add-result"></div>
+
+          <details style="margin-top:12px;">
+            <summary class="muted" style="cursor:pointer;">Riwayat tambah stock</summary>
+            <div class="table-scroll" style="margin-top:10px;">
+              <table id="stock-add-table">
+                <thead>
+                  <tr><th>Tanggal</th><th>Barang</th><th>Qty</th><th>Oleh</th><th>Keterangan</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+              <div class="empty" id="stock-add-empty">Belum ada tambah stock.</div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="field-row" style="margin-bottom:16px; align-items:center;">
+          <div class="card-icon" style="margin-right:4px;">📊</div>
+          <div>
+            <h3 style="margin:0;">Tren distribusi harian</h3>
+            <p class="muted" style="margin:2px 0 0;">Jumlah pesanan yang terkirim per hari dalam periode yang dipilih.</p>
+          </div>
+          <div class="field" style="margin-left:auto;">
+            <label for="chart-metric">Tampilkan</label>
+            <select id="chart-metric">
+              <option value="Distribusi">Terkirim</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Cancel">Cancel</option>
+              <option value="Expedisi">Tidak Diketahui</option>
+              <option value="Total PCS">Total PCS</option>
+            </select>
+          </div>
+        </div>
+        <canvas id="recap-chart" height="90"></canvas>
+      </div>
+
+      <div class="panel">
+        <h3>Komposisi status</h3>
+        <div style="max-width:360px; margin:0 auto;">
+          <canvas id="status-pie-chart" height="260"></canvas>
+        </div>
+        <p class="muted" style="text-align:center; margin-top:12px;">
+          Mengikuti filter Bulan/Kategori/Tanggal di atas.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>Sorotan tanggal (rentang terpilih)</h3>
+        <div class="cards" id="highlight-cards"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Progres kumulatif — Terkirim</h3>
+        <canvas id="cumulative-chart" height="90"></canvas>
+      </div>
+
+      <div class="panel">
+        <h3>Perbandingan kategori per bulan</h3>
+        <canvas id="compare-chart" height="90"></canvas>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: PER HARI ============ -->
+    <section class="view" id="view-daily">
+      <div class="panel">
+        <div class="field-row">
+          <div class="field">
+            <label for="daily-tab">Tab kategori</label>
+            <select id="daily-tab"></select>
+          </div>
+          <div class="field">
+            <label for="daily-date">Tanggal</label>
+            <input type="date" id="daily-date">
+          </div>
+          <button class="primary" id="daily-load">Tampilkan</button>
+          <div class="field" style="margin-left:auto;">
+            <label for="daily-search">Cari (ID Pesanan / Nama)</label>
+            <input type="text" id="daily-search" placeholder="Ketik untuk mencari...">
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table id="daily-table">
+            <thead>
+              <tr>
+                <th>RESI</th><th>ID Pesanan</th><th>Alamat</th><th>Jumlah</th>
+                <th>Status</th><th>Validasi Data</th><th>Nama Sertifikat</th><th>Peruntukan</th><th>Kode Penyaluran</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="daily-empty">Pilih tab dan tanggal, lalu klik Tampilkan.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: VALIDASI UPLOAD ============ -->
+    <section class="view" id="view-upload">
+      <div class="panel">
+        <div class="steps">
+          <div class="step"><span class="num">1</span> Pilih tanggal dan tab kategori (Quran / Tahsin)</div>
+          <div class="step"><span class="num">2</span> Upload file validasi (xls/xlsx/csv, kolom: ID Pesanan, Status)</div>
+          <div class="step"><span class="num">3</span> Sistem mencocokkan ID Pesanan di semua tanggal &amp; tab bulanan (pesanan "Selesai" biasanya bertanggal lebih lama) dan memperbarui status otomatis</div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="upload-tab">Tab kategori</label>
+            <select id="upload-tab"></select>
+          </div>
+          <div class="field">
+            <label for="upload-date">Tanggal</label>
+            <input type="date" id="upload-date">
+          </div>
+          <div class="field">
+            <label for="upload-file">File validasi</label>
+            <input type="file" id="upload-file" accept=".xlsx,.xls,.csv">
+          </div>
+          <button class="primary" id="upload-run">Proses</button>
+        </div>
+        <div id="upload-result"></div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: PENGAJUAN ============ -->
+    <section class="view" id="view-pengajuan">
+      <div class="panel">
+        <h3>Ajukan Pengeluaran Barang</h3>
+        <p class="muted" style="margin-top:-8px; margin-bottom:16px;">
+          Satu pengajuan boleh berisi lebih dari satu barang (mis. Al Wakaf dan Buku Super Tahsin sekaligus).
+        </p>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="pengajuan-tanggal">Tanggal</label>
+            <input type="date" id="pengajuan-tanggal">
+          </div>
+          <div class="field" style="flex:1; min-width:220px;">
+            <label for="pengajuan-pemohon">Yang Mengajukan</label>
+            <input type="text" id="pengajuan-pemohon" placeholder="Nama pemohon...">
+          </div>
+          <div class="field" style="flex:1; min-width:260px;">
+            <label for="pengajuan-alamat">Alamat Penyaluran</label>
+            <input type="text" id="pengajuan-alamat" placeholder="Alamat tujuan penyaluran...">
+          </div>
+        </div>
+
+        <div id="pengajuan-items"></div>
+        <div class="field-row" style="margin-bottom:18px;">
+          <button id="pengajuan-add-item">+ Tambah Barang</button>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:280px;">
+            <label for="pengajuan-keterangan">Keterangan (opsional)</label>
+            <input type="text" id="pengajuan-keterangan" placeholder="Catatan tambahan...">
+          </div>
+          <button class="primary" id="pengajuan-submit">Simpan Pengajuan</button>
+        </div>
+        <div id="pengajuan-result"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Daftar Pengajuan</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="pengajuan-filter-from">Dari tanggal</label>
+            <input type="date" id="pengajuan-filter-from">
+          </div>
+          <div class="field">
+            <label for="pengajuan-filter-to">Sampai tanggal</label>
+            <input type="date" id="pengajuan-filter-to">
+          </div>
+          <div class="field">
+            <label for="pengajuan-filter-kategori">Kategori Barang</label>
+            <select id="pengajuan-filter-kategori"></select>
+          </div>
+          <div class="field">
+            <label for="pengajuan-sort">Urutkan</label>
+            <select id="pengajuan-sort">
+              <option value="desc">Terbaru dulu</option>
+              <option value="asc">Terlama dulu</option>
+            </select>
+          </div>
+          <div class="field" style="margin-left:auto;">
+            <label for="pengajuan-export-format">Format</label>
+            <select id="pengajuan-export-format">
+              <option value="csv">CSV</option>
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="pdf">PDF</option>
+            </select>
+          </div>
+          <button id="pengajuan-export-btn">⬇ Export</button>
+        </div>
+        <div class="table-scroll">
+          <table id="pengajuan-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th><th>Yang Mengajukan</th><th>Alamat Penyaluran</th>
+                <th>Barang &amp; Qty</th><th>Total Qty</th><th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="pengajuan-empty">Belum ada data. Klik Refresh untuk memuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: KOMPLAIN ============ -->
+    <section class="view" id="view-komplain">
+      <div class="panel">
+        <h3>Input Komplain Baru</h3>
+        <p class="muted" style="margin-top:-8px; margin-bottom:16px;">
+          Cari ID Pesanan dulu — identitas donatur (nama, alamat) otomatis ditarik dari database, tidak perlu ketik manual.
+        </p>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:260px;">
+            <label for="komplain-search-id">Cari ID Pesanan *</label>
+            <input type="text" id="komplain-search-id" placeholder="Ketik minimal 3 karakter ID Pesanan...">
+          </div>
+          <button id="komplain-search-btn">Cari</button>
+        </div>
+        <div id="komplain-search-results" class="muted" style="margin-bottom:18px;"></div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="komplain-tanggal-lapor">Tanggal Pelaporan</label>
+            <input type="date" id="komplain-tanggal-lapor">
+          </div>
+          <div class="field">
+            <label for="komplain-kategori">Kategori Keluhan</label>
+            <select id="komplain-kategori">
+              <option>Minta Laporan</option>
+              <option>Paket Belum Sampai</option>
+              <option>Sertifikat/Doa Belum Diterima</option>
+              <option>Kesalahan Data</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:280px;">
+            <label for="komplain-kronologi">Rincian Kronologi</label>
+            <input type="text" id="komplain-kronologi" placeholder="Ringkasan keluhan donatur...">
+          </div>
+          <button class="primary" id="komplain-submit">Simpan Komplain</button>
+        </div>
+        <div id="komplain-result"></div>
+      </div>
+
+      <div class="panel" id="komplain-handling-panel" style="display:none;">
+        <h3>Tindak Lanjuti Komplain</h3>
+        <p class="muted" id="komplain-handling-context" style="margin-top:-8px; margin-bottom:16px;"></p>
+
+        <div id="komplain-handling-existing-attachment"></div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:280px;">
+            <label for="handling-verifikasi">Hasil Verifikasi</label>
+            <input type="text" id="handling-verifikasi" placeholder="Hasil pengecekan tim...">
+          </div>
+          <div class="field" style="flex:1; min-width:280px;">
+            <label for="handling-tindak-lanjut">Tindak Lanjut/Solusi</label>
+            <input type="text" id="handling-tindak-lanjut" placeholder="mis. Kirim ulang foto sertifikat">
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:220px;">
+            <label for="handling-keterangan">Keterangan</label>
+            <input type="text" id="handling-keterangan">
+          </div>
+          <div class="field">
+            <label for="handling-status">Status Penanganan</label>
+            <select id="handling-status">
+              <option>Selesai</option>
+              <option>Pending</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="handling-pic">PIC Handling</label>
+            <input type="text" id="handling-pic" placeholder="Nama PIC">
+          </div>
+          <div class="field">
+            <label for="handling-tanggal">Tanggal Penanganan</label>
+            <input type="date" id="handling-tanggal">
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1; min-width:280px;">
+            <label for="handling-file">Lampiran bukti penyelesaian (PNG/PDF)</label>
+            <input type="file" id="handling-file" accept=".png,.jpg,.jpeg,.pdf">
+          </div>
+          <button id="handling-cancel">Batal</button>
+          <button class="primary" id="handling-submit">Simpan Penanganan</button>
+        </div>
+        <div id="handling-result"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Daftar Komplain</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="komplain-filter-from">Dari tanggal</label>
+            <input type="date" id="komplain-filter-from">
+          </div>
+          <div class="field">
+            <label for="komplain-filter-to">Sampai tanggal</label>
+            <input type="date" id="komplain-filter-to">
+          </div>
+          <div class="field">
+            <label for="komplain-filter-kategori">Kategori</label>
+            <select id="komplain-filter-kategori"></select>
+          </div>
+          <div class="field">
+            <label for="komplain-filter-status">Status</label>
+            <select id="komplain-filter-status">
+              <option value="__all__">Semua status</option>
+              <option value="Pending">Pending</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1; min-width:220px;">
+            <label for="komplain-filter-search">Cari (donatur/kronologi/ID Pesanan)</label>
+            <input type="text" id="komplain-filter-search" placeholder="Ketik untuk mencari...">
+          </div>
+          <div class="field">
+            <label for="komplain-sort">Urutkan</label>
+            <select id="komplain-sort">
+              <option value="desc">Terbaru dulu</option>
+              <option value="asc">Terlama dulu</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table id="komplain-table">
+            <thead>
+              <tr>
+                <th>Tanggal Lapor</th><th>Identitas Donatur</th><th>Kategori</th>
+                <th>Kronologi</th><th>Hasil Verifikasi</th><th>Tindak Lanjut</th><th>Keterangan</th>
+                <th>Status</th><th>PIC</th><th>Lampiran</th><th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="komplain-empty">Belum ada data. Klik Refresh untuk memuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: LAPORAN ============ -->
+    <section class="view" id="view-laporan">
+      <div class="panel">
+        <div class="history-summary">
+          <div class="stat"><b id="laporan-total-refresh">0</b>Total refresh data</div>
+          <div class="stat"><b id="laporan-total-export">0</b>Total export</div>
+          <div class="stat"><b id="laporan-last-activity">—</b>Aktivitas terakhir</div>
+        </div>
+        <div class="field-row" style="margin-bottom:12px;">
+          <button id="laporan-clear-btn">Hapus riwayat</button>
+        </div>
+        <div class="table-scroll">
+          <table id="laporan-table">
+            <thead><tr><th>Waktu</th><th>Aktivitas</th><th>Detail</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="laporan-empty">Belum ada riwayat aktivitas.</div>
+        </div>
+        <p class="muted" style="margin-top:12px;">Riwayat ini tersimpan di browser ini saja (belum sinkron antar perangkat).</p>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: PENGATURAN ============ -->
+    <section class="view" id="view-pengaturan">
+      <div class="panel">
+        <div class="placeholder-box">
+          <div style="font-size:32px; margin-bottom:12px;">⚙</div>
+          <p>Halaman Pengaturan belum tersedia — nanti bisa dipakai untuk atur URL Apps Script, mapping kolom, dan preferensi lain tanpa edit kode langsung.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   KONFIGURASI — URL deployment Apps Script
+   ============================================================ */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzevPZ0BXVnlY-BdBydpKPdBz7ReYd-epYSV2UZLoqIC8nGYixNb6mr58Om7MURmdAK/exec';
+
+const PENGAJUAN_CATEGORIES = ['Al Wakaf', 'Buku Super Tahsin'];
+const KOMPLAIN_CATEGORIES = ['Minta Laporan', 'Paket Belum Sampai', 'Sertifikat/Doa Belum Diterima', 'Kesalahan Data', 'Lainnya'];
+
+let monthlyTabs = [];
+let chartInstance = null;
+
+function api(action, params) {
+  const url = new URL(SCRIPT_URL);
+  url.searchParams.set('action', action);
+  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  return fetch(url).then(r => r.json());
+}
+
+function apiPost(body) {
+  return fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+}
+
+/* ---------- Navigasi ---------- */
+const VIEW_META = {
+  dashboard: { title: 'Dashboard', subtitle: 'Ringkasan singkat performa distribusi dan pengiriman.' },
+  recap: { title: 'Rekapitulasi', subtitle: 'Pantau performa distribusi dan pengiriman pesanan Anda.' },
+  daily: { title: 'Pesanan', subtitle: 'Lihat detail pesanan per tanggal dan kategori.' },
+  upload: { title: 'Pengiriman', subtitle: 'Validasi status pengiriman dari file harian.' },
+  pengajuan: { title: 'Pengajuan', subtitle: 'Ajukan dan pantau permintaan pengeluaran barang.' },
+  komplain: { title: 'Komplain', subtitle: 'Input keluhan donatur dan tindak lanjut penyelesaiannya.' },
+  laporan: { title: 'Laporan', subtitle: 'Riwayat penarikan data dan export.' },
+  pengaturan: { title: 'Pengaturan', subtitle: 'Preferensi dan konfigurasi dashboard.' }
+};
+
+function goToView(view) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+
+  const meta = VIEW_META[view] || { title: view, subtitle: '' };
+  document.getElementById('view-title').textContent = meta.title;
+  document.getElementById('view-subtitle').textContent = meta.subtitle;
+
+  document.getElementById('export-btn').style.display = view === 'recap' ? 'inline-block' : 'none';
+  document.getElementById('export-format').style.display = view === 'recap' ? 'inline-block' : 'none';
+
+  if (view === 'laporan') renderLaporan();
+  if (view === 'komplain') loadKomplainList();
+  if (view === 'pengajuan') loadPengajuanList();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => goToView(item.dataset.view));
+});
+
+/* ---------- Rekap ---------- */
+let lastRecapData = null;
+let lastFlatRows = [];
+
+function flattenRecapRows(data) {
+  const rows = [];
+  data.blocks.forEach(block => {
+    block.rows.forEach(r => {
+      const dateObj = r.tanggal instanceof Date ? r.tanggal : new Date(r.tanggal);
+      if (isNaN(dateObj.getTime())) return;
+      block.categories.forEach(catName => {
+        const vals = r[catName] || {};
+        rows.push({ date: dateObj, category: catName, monthLabel: block.monthLabel, values: vals });
+      });
+    });
+  });
+  return rows.sort((a, b) => a.date - b.date);
+}
+
+function toISODate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function populateGlobalFilters() {
+  const monthSel = document.getElementById('filter-month');
+  const catSel = document.getElementById('filter-category');
+
+  const months = [...new Set(lastRecapData.blocks.map(b => b.monthLabel))];
+  const categories = [...new Set(lastFlatRows.map(r => r.category))];
+
+  const curMonth = monthSel.value;
+  const curCat = catSel.value;
+
+  monthSel.innerHTML = '<option value="__all__">Semua bulan</option>' +
+    months.map(m => `<option value="${m}">${m}</option>`).join('');
+  catSel.innerHTML = '<option value="__all__">Semua kategori</option>' +
+    categories.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  if (months.includes(curMonth)) monthSel.value = curMonth;
+  if (categories.includes(curCat)) catSel.value = curCat;
+}
+
+function syncDateRangeToMonthFilter() {
+  const monthFilter = document.getElementById('filter-month').value;
+  const fromEl = document.getElementById('chart-from');
+  const toEl = document.getElementById('chart-to');
+
+  const scoped = monthFilter === '__all__'
+    ? lastFlatRows
+    : lastFlatRows.filter(r => r.monthLabel === monthFilter);
+
+  if (scoped.length) {
+    fromEl.value = toISODate(scoped[0].date);
+    toEl.value = toISODate(scoped[scoped.length - 1].date);
+  }
+}
+
+function getFilteredRows() {
+  const monthFilter = document.getElementById('filter-month').value;
+  const catFilter = document.getElementById('filter-category').value;
+  const fromVal = document.getElementById('chart-from').value;
+  const toVal = document.getElementById('chart-to').value;
+
+  return lastFlatRows.filter(row => {
+    if (monthFilter !== '__all__' && row.monthLabel !== monthFilter) return false;
+    if (catFilter !== '__all__' && row.category !== catFilter) return false;
+    const rowDateStr = toISODate(row.date);
+    if (fromVal && rowDateStr < fromVal) return false;
+    if (toVal && rowDateStr > toVal) return false;
+    return true;
+  });
+}
+
+function renderRecap(data) {
+  lastRecapData = data;
+  lastFlatRows = flattenRecapRows(data);
+
+  populateGlobalFilters();
+  syncDateRangeToMonthFilter();
+  renderRecapCards();
+  onFiltersChanged();
+  renderCompareChart();
+  renderDashboardSummary();
+  renderStockCards();
+}
+
+/* ---------- Ketersediaan stok (Total Stock) ---------- */
+function renderStockCards() {
+  const cardsEl = document.getElementById('stock-cards');
+  if (!cardsEl) return;
+
+  const summary = (lastRecapData && lastRecapData.stockSummary) || {};
+  const categories = Object.keys(summary);
+
+  if (!categories.length) {
+    cardsEl.innerHTML = '<div class="muted">Belum ada data stok. Refresh dulu, atau tambahkan pengajuan.</div>';
+    return;
+  }
+
+  cardsEl.innerHTML = categories.map((cat, i) => {
+    const s = Object.assign({ terkirim: 0, selesai: 0, tambahan: 0, keluar: 0, stock: 0 }, summary[cat]);
+    const isGold = i === 1;
+    const warn = s.stock < 0;
+    return `
+      <div class="card${isGold ? ' gold' : ''}">
+        <div class="card-top"><div class="card-icon">${cat.toLowerCase().includes('tahsin') ? '📖' : '📦'}</div></div>
+        <div class="label">Total Stock — ${cat}</div>
+        <div class="value">${s.stock.toLocaleString('id-ID')}</div>
+        <div class="stat-row" style="flex-wrap:wrap;">
+          <span>Terkirim: <b>${s.terkirim.toLocaleString('id-ID')}</b></span>
+          <span>Selesai: <b>+${s.selesai.toLocaleString('id-ID')}</b></span>
+          <span>Tambah stock: <b>+${s.tambahan.toLocaleString('id-ID')}</b></span>
+          <span>Keluar (Pengajuan): <b>−${s.keluar.toLocaleString('id-ID')}</b></span>
+        </div>
+        ${warn ? '<div class="balance-line warn">⚠ Stok minus — cek data pengajuan/pengiriman</div>' : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderDashboardSummary() {
+  const cardsEl = document.getElementById('dashboard-cards');
+  if (!cardsEl || !lastFlatRows.length) return;
+
+  let totalPcs = 0, distribusi = 0, selesai = 0, cancel = 0, expedisi = 0;
+  lastFlatRows.forEach(row => {
+    totalPcs += Number(row.values['Total PCS']) || 0;
+    distribusi += Number(row.values['Distribusi']) || 0;
+    selesai += Number(row.values['Selesai']) || 0;
+    cancel += Number(row.values['Cancel']) || 0;
+    expedisi += Number(row.values['Expedisi']) || 0;
+  });
+
+  const categories = [...new Set(lastFlatRows.map(r => r.category))];
+  const months = [...new Set(lastFlatRows.map(r => r.monthLabel))];
+
+  cardsEl.innerHTML = `
+    <div class="card">
+      <div class="card-top"><div class="card-icon">📦</div></div>
+      <div class="label">Total terkirim (semua bulan)</div>
+      <div class="value">${distribusi.toLocaleString('id-ID')}</div>
+      <div class="muted">Dari ${totalPcs.toLocaleString('id-ID')} PCS · ${months.length} bulan tercatat</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><div class="card-icon">✓</div></div>
+      <div class="label">Total selesai (semua bulan)</div>
+      <div class="value">${selesai.toLocaleString('id-ID')}</div>
+      <div class="muted">Paket yang sudah selesai ditangani</div>
+    </div>
+    <div class="card gold">
+      <div class="card-top"><div class="card-icon">📖</div></div>
+      <div class="label">Kategori aktif</div>
+      <div class="value">${categories.length}</div>
+      <div class="muted">${categories.join(' & ') || '-'}</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><div class="card-icon">✕</div></div>
+      <div class="label">Total cancel</div>
+      <div class="value">${cancel.toLocaleString('id-ID')}</div>
+      <div class="muted">Sepanjang periode tercatat</div>
+    </div>
+    <div class="card gold">
+      <div class="card-top"><div class="card-icon">?</div></div>
+      <div class="label">Tidak diketahui statusnya</div>
+      <div class="value">${expedisi.toLocaleString('id-ID')}</div>
+      <div class="muted">Perlu ditindaklanjuti lewat menu Pengiriman</div>
+    </div>`;
+}
+
+function getMonthOverMonthChange(monthLabel, category) {
+  const idx = lastRecapData.blocks.findIndex(b => b.monthLabel === monthLabel);
+  if (idx <= 0) return null;
+  const prevTotals = (lastRecapData.blocks[idx - 1].totals || {})[category];
+  const curTotals = (lastRecapData.blocks[idx].totals || {})[category];
+  if (!prevTotals || !curTotals) return null;
+  const prevVal = Number(prevTotals.Distribusi) || 0;
+  const curVal = Number(curTotals.Distribusi) || 0;
+  if (prevVal === 0) return null;
+  return ((curVal - prevVal) / prevVal) * 100;
+}
+
+function categoryIcon(category) {
+  return category.toLowerCase().includes('tahsin') ? '📖' : '📦';
+}
+
+function renderRecapCards() {
+  const filtered = getFilteredRows();
+  const cardsEl = document.getElementById('recap-cards');
+  cardsEl.innerHTML = '';
+
+  const allCategories = [...new Set(lastFlatRows.map(r => r.category))];
+
+  const groups = {};
+  const order = [];
+  filtered.forEach(row => {
+    const key = row.monthLabel + '|' + row.category;
+    if (!groups[key]) {
+      groups[key] = {
+        monthLabel: row.monthLabel, category: row.category,
+        totalPcs: 0, distribusi: 0, selesai: 0, cancel: 0, expedisi: 0
+      };
+      order.push(key);
+    }
+    const g = groups[key];
+    g.totalPcs += Number(row.values['Total PCS']) || 0;
+    g.distribusi += Number(row.values['Distribusi']) || 0;
+    g.selesai += Number(row.values['Selesai']) || 0;
+    g.cancel += Number(row.values['Cancel']) || 0;
+    g.expedisi += Number(row.values['Expedisi']) || 0;
+  });
+
+  if (!order.length) {
+    cardsEl.innerHTML = '<div class="muted">Tidak ada data untuk filter ini.</div>';
+    return;
+  }
+
+  order.forEach(key => {
+    const g = groups[key];
+    const selisih = g.totalPcs - g.distribusi - g.selesai - g.cancel - g.expedisi;
+    const balanced = selisih === 0;
+    const isGold = allCategories.indexOf(g.category) === 1;
+    const change = getMonthOverMonthChange(g.monthLabel, g.category);
+    const badgeHtml = change === null ? '' : `
+      <span class="badge-change ${change >= 0 ? 'up' : 'down'}">
+        ${change >= 0 ? '↗' : '↘'} ${Math.abs(change).toFixed(0)}%
+      </span>`;
+
+    const card = document.createElement('div');
+    card.className = 'card' + (isGold ? ' gold' : '');
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="card-icon">${categoryIcon(g.category)}</div>
+        ${badgeHtml}
+      </div>
+      <div class="label">${g.monthLabel} — ${g.category}</div>
+      <div class="card-value-row">
+        <div class="value">${g.distribusi.toLocaleString('id-ID')}</div>
+      </div>
+      <div class="muted">Terkirim dari ${g.totalPcs.toLocaleString('id-ID')} PCS</div>
+      <div class="stat-row" style="flex-wrap:wrap;">
+        <span>Selesai: <b>${g.selesai.toLocaleString('id-ID')}</b></span>
+        <span>Cancel: <b>${g.cancel.toLocaleString('id-ID')}</b></span>
+        <span>Tidak diketahui: <b>${g.expedisi.toLocaleString('id-ID')}</b></span>
+      </div>
+      <div class="balance-line ${balanced ? 'ok' : 'warn'}">
+        ${balanced ? '✓ Cek balance sesuai' : '⚠ Selisih ' + selisih.toLocaleString('id-ID') + ' (data belum sinkron)'}
+      </div>
+      <a class="card-detail-link" data-goto-daily="1">Lihat detail ›</a>`;
+    card.querySelector('[data-goto-daily]').addEventListener('click', () => goToView('daily'));
+    cardsEl.appendChild(card);
+  });
+}
+
+document.getElementById('filter-month').addEventListener('change', () => {
+  syncDateRangeToMonthFilter();
+  renderRecapCards();
+  onFiltersChanged();
+});
+document.getElementById('filter-category').addEventListener('change', () => {
+  renderRecapCards();
+  onFiltersChanged();
+});
+
+function renderRecapChart() {
+  const filtered = getFilteredRows();
+  if (!filtered.length) {
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    return;
+  }
+
+  const metric = document.getElementById('chart-metric').value;
+  const dateKeys = [...new Set(filtered.map(r => toISODate(r.date)))].sort();
+  const categories = [...new Set(filtered.map(r => r.category))];
+
+  const datasets = categories.map((catName, i) => {
+    const color = i === 0 ? '#0E9488' : '#F2994A';
+    return {
+      label: catName,
+      data: dateKeys.map(dk => {
+        const row = filtered.find(r => toISODate(r.date) === dk && r.category === catName);
+        return row ? (Number(row.values[metric]) || 0) : 0;
+      }),
+      borderColor: color,
+      backgroundColor: color + '22',
+      pointRadius: 2,
+      tension: 0.3,
+      fill: true
+    };
+  });
+
+  const chartLabels = dateKeys.map(dk => {
+    const d = new Date(dk);
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+  });
+
+  const ctx = document.getElementById('recap-chart');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: { labels: chartLabels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'IBM Plex Sans' } } } },
+      scales: { y: { beginAtZero: true }, x: { ticks: { maxRotation: 0, autoSkip: true } } }
+    }
+  });
+}
+
+document.getElementById('chart-metric').addEventListener('change', renderRecapChart);
+['change', 'input'].forEach(evt => {
+  document.getElementById('chart-from').addEventListener(evt, () => { renderRecapCards(); onFiltersChanged(); });
+  document.getElementById('chart-to').addEventListener(evt, () => { renderRecapCards(); onFiltersChanged(); });
+});
+
+function onFiltersChanged() {
+  renderRecapChart();
+  renderStatusPie();
+  renderHighlights();
+  renderCumulativeChart();
+}
+
+/* ---------- Sorotan tanggal ---------- */
+function renderHighlights() {
+  const filtered = getFilteredRows();
+  const byDate = {};
+
+  filtered.forEach(row => {
+    const key = toISODate(row.date);
+    if (!byDate[key]) byDate[key] = { cancel: 0, tidakDiketahui: 0 };
+    byDate[key].cancel += Number(row.values['Cancel']) || 0;
+    byDate[key].tidakDiketahui += Number(row.values['Expedisi']) || 0;
+  });
+
+  const entries = Object.entries(byDate);
+  const topCancel = [...entries].sort((a, b) => b[1].cancel - a[1].cancel).slice(0, 3).filter(e => e[1].cancel > 0);
+  const topUnknown = [...entries].sort((a, b) => b[1].tidakDiketahui - a[1].tidakDiketahui).slice(0, 3).filter(e => e[1].tidakDiketahui > 0);
+
+  const fmtList = (list, key) => list.length
+    ? list.map(([dateKey, v]) => `<div class="stat-row" style="justify-content:space-between;">
+        <span>${new Date(dateKey).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}</span>
+        <b>${v[key].toLocaleString('id-ID')}</b>
+      </div>`).join('')
+    : '<div class="muted">Tidak ada.</div>';
+
+  document.getElementById('highlight-cards').innerHTML = `
+    <div class="card">
+      <div class="label">Cancel tertinggi</div>
+      <div style="margin-top:10px;">${fmtList(topCancel, 'cancel')}</div>
+    </div>
+    <div class="card gold">
+      <div class="label">Tidak diketahui terbanyak</div>
+      <div style="margin-top:10px;">${fmtList(topUnknown, 'tidakDiketahui')}</div>
+    </div>`;
+}
+
+/* ---------- Progres kumulatif ---------- */
+let cumulativeChartInstance = null;
+
+function renderCumulativeChart() {
+  const filtered = getFilteredRows();
+  const dateKeys = [...new Set(filtered.map(r => toISODate(r.date)))].sort();
+  const categories = [...new Set(filtered.map(r => r.category))];
+
+  const datasets = categories.map((catName, i) => {
+    let running = 0;
+    const data = dateKeys.map(dk => {
+      const row = filtered.find(r => toISODate(r.date) === dk && r.category === catName);
+      running += row ? (Number(row.values['Distribusi']) || 0) : 0;
+      return running;
+    });
+    return {
+      label: catName,
+      data,
+      borderColor: i === 0 ? '#0E9488' : '#F2994A',
+      backgroundColor: i === 0 ? '#0E9488' : '#F2994A',
+      tension: 0.2,
+      fill: false
+    };
+  });
+
+  const chartLabels = dateKeys.map(dk => new Date(dk).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
+
+  const ctx = document.getElementById('cumulative-chart');
+  if (cumulativeChartInstance) cumulativeChartInstance.destroy();
+  cumulativeChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: { labels: chartLabels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'IBM Plex Sans' } } } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+/* ---------- Perbandingan kategori per bulan ---------- */
+let compareChartInstance = null;
+
+function renderCompareChart() {
+  if (!lastRecapData) return;
+  const labels = lastRecapData.blocks.map(b => b.monthLabel);
+  const categories = [...new Set(lastRecapData.blocks.flatMap(b => b.categories))];
+
+  const datasets = categories.map((catName, i) => ({
+    label: catName,
+    data: lastRecapData.blocks.map(b => Number((b.totals[catName] || {})['Distribusi']) || 0),
+    backgroundColor: i === 0 ? '#0E9488' : '#F2994A'
+  }));
+
+  const ctx = document.getElementById('compare-chart');
+  if (compareChartInstance) compareChartInstance.destroy();
+  compareChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'IBM Plex Sans' } } } },
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+    }
+  });
+}
+
+/* ---------- Export (CSV / XLSX / PDF) ---------- */
+function buildExportRows() {
+  const header = ['Tanggal', 'Kategori', 'Total PCS', 'Terkirim', 'Selesai', 'Cancel', 'Tidak Diketahui'];
+  const filtered = getFilteredRows().sort((a, b) => a.date - b.date);
+  const body = filtered.map(row => [
+    toISODate(row.date),
+    row.category,
+    Number(row.values['Total PCS']) || 0,
+    Number(row.values['Distribusi']) || 0,
+    Number(row.values['Selesai']) || 0,
+    Number(row.values['Cancel']) || 0,
+    Number(row.values['Expedisi']) || 0
+  ]);
+  return { header, body };
+}
+
+function exportFilename(ext) {
+  const from = document.getElementById('chart-from').value;
+  const to = document.getElementById('chart-to').value;
+  return `rekap-wakaf-${from}_${to}.${ext}`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportAsCSV() {
+  const { header, body } = buildExportRows();
+  const lines = [header.join(','), ...body.map(r => r.join(','))];
+  downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), exportFilename('csv'));
+}
+
+function exportAsXLSX() {
+  const { header, body } = buildExportRows();
+  const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Rekap');
+  XLSX.writeFile(wb, exportFilename('xlsx'));
+}
+
+function exportAsPDF() {
+  const { header, body } = buildExportRows();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+  doc.setFontSize(14);
+  doc.text('Rekap Distribusi Wakaf TikTok', 14, 16);
+  doc.setFontSize(10);
+  doc.text(`Rentang: ${document.getElementById('chart-from').value} s.d. ${document.getElementById('chart-to').value}`, 14, 22);
+  doc.autoTable({ head: [header], body: body, startY: 28, styles: { fontSize: 8 } });
+  doc.save(exportFilename('pdf'));
+}
+
+document.getElementById('export-btn').addEventListener('click', () => {
+  const format = document.getElementById('export-format').value;
+  if (format === 'csv') exportAsCSV();
+  else if (format === 'xlsx') exportAsXLSX();
+  else if (format === 'pdf') exportAsPDF();
+
+  const from = document.getElementById('chart-from').value;
+  const to = document.getElementById('chart-to').value;
+  logHistoryEvent('export', `${format.toUpperCase()} (${from} s.d. ${to})`);
+});
+
+let pieChartInstance = null;
+
+function renderStatusPie() {
+  const filtered = getFilteredRows();
+
+  let terkirim = 0, selesai = 0, cancel = 0, tidakDiketahui = 0;
+  filtered.forEach(row => {
+    terkirim += Number(row.values['Distribusi']) || 0;
+    selesai += Number(row.values['Selesai']) || 0;
+    cancel += Number(row.values['Cancel']) || 0;
+    tidakDiketahui += Number(row.values['Expedisi']) || 0;
+  });
+
+  const ctx = document.getElementById('status-pie-chart');
+  if (pieChartInstance) pieChartInstance.destroy();
+  pieChartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Terkirim', 'Selesai', 'Cancel', 'Tidak Diketahui'],
+      datasets: [{
+        data: [terkirim, selesai, cancel, tidakDiketahui],
+        backgroundColor: ['#0E9488', '#2D7D9A', '#E1493D', '#F2994A']
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { family: 'IBM Plex Sans' } } },
+        tooltip: {
+          callbacks: {
+            label: function(item) {
+              const total = terkirim + selesai + cancel + tidakDiketahui;
+              const pct = total ? ((item.raw / total) * 100).toFixed(1) : 0;
+              return `${item.label}: ${item.raw.toLocaleString('id-ID')} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function loadRecap() {
+  return api('recap').then(data => {
+    if (data.error) throw new Error(data.message);
+    renderRecap(data);
+  });
+}
+
+/* ---------- Per Hari ---------- */
+function populateTabSelects() {
+  return api('tabs').then(data => {
+    monthlyTabs = data.tabs || [];
+    ['daily-tab', 'upload-tab'].forEach(id => {
+      const sel = document.getElementById(id);
+      sel.innerHTML = monthlyTabs.map(t => `<option value="${t}">${t}</option>`).join('');
+    });
+  });
+}
+
+/* Warna pill status:
+   cancelled = merah, done ("Selesai") = biru kehijauan,
+   delivered ("Paket Sudah sampai") = hijau, selain itu = oranye (pending/expedisi) */
+function statusPill(status) {
+  const s = String(status || '');
+  const isCancelled = /cancel|batal/i.test(s);
+  const isDone = /selesai/i.test(s);
+  const isDelivered = /sampai|terkirim|delivered/i.test(s);
+  const cls = isCancelled ? 'cancelled' : (isDone ? 'done' : (isDelivered ? 'delivered' : 'pending'));
+  const label = status ? displayStatus(status) : 'Belum diproses';
+  return `<span class="status-pill ${cls}">${label}</span>`;
+}
+
+// Di sheet statusnya "Paket Sudah sampai", di dashboard ditampilkan "Terkirim".
+function displayStatus(name) {
+  return /^\s*paket sudah sampai\s*$/i.test(String(name || '')) ? 'Terkirim' : name;
+}
+
+let lastDailyRecords = [];
+
+function renderDailyTable(records) {
+  const tbody = document.querySelector('#daily-table tbody');
+  const emptyEl = document.getElementById('daily-empty');
+  tbody.innerHTML = records.map(r => `
+      <tr>
+        <td>${r.resi || ''}</td>
+        <td>${r.idPesanan || ''}</td>
+        <td>${r.alamat || ''}</td>
+        <td>${r.jumlah || ''}</td>
+        <td>${statusPill(r.status)}</td>
+        <td>${r.validasiData || ''}</td>
+        <td>${r.namaSertifikat || ''}</td>
+        <td>${r.namaPeruntukan || ''}</td>
+        <td>${r.kodePenyaluran || ''}</td>
+      </tr>`).join('');
+  emptyEl.style.display = records.length ? 'none' : 'block';
+  emptyEl.textContent = records.length ? '' : 'Tidak ada data untuk tanggal ini.';
+}
+
+function loadDaily() {
+  const tab = document.getElementById('daily-tab').value;
+  const date = document.getElementById('daily-date').value;
+  if (!tab || !date) return;
+
+  return api('daily', { tab, date }).then(data => {
+    if (data.error) throw new Error(data.message);
+    lastDailyRecords = data.records || [];
+    document.getElementById('daily-search').value = '';
+    renderDailyTable(lastDailyRecords);
+  });
+}
+
+document.getElementById('daily-search').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { renderDailyTable(lastDailyRecords); return; }
+  const filtered = lastDailyRecords.filter(r =>
+    String(r.idPesanan || '').toLowerCase().includes(q) ||
+    String(r.namaSertifikat || '').toLowerCase().includes(q) ||
+    String(r.namaPeruntukan || '').toLowerCase().includes(q)
+  );
+  renderDailyTable(filtered);
+});
+
+document.getElementById('daily-load').addEventListener('click', () => loadDaily().catch(showTopError));
+
+/* ---------- Validasi Upload ---------- */
+function parseUploadedFile(file) {
+  return file.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    // header:1 -> baca sebagai baris mentah (tidak menganggap baris pertama
+    // pasti judul). raw:false -> ambil teks yang tampil di sel supaya ID
+    // Pesanan 18 digit tidak kehilangan presisi.
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+    if (!rows.length) return [];
+
+    const first = rows[0].map(c => String(c === undefined || c === null ? '' : c).trim());
+    // Kalau sel pertama berupa deretan angka panjang, berarti TIDAK ada baris judul.
+    const noHeader = /^\d{8,}$/.test(first[0]);
+
+    let idCol = 0, statusCol = 1, startRow = 0;
+    if (!noHeader) {
+      startRow = 1;
+      const iIdx = first.findIndex(k => /id.*pesanan|order.*id/i.test(k));
+      const sIdx = first.findIndex(k => /status/i.test(k));
+      idCol = iIdx >= 0 ? iIdx : 0;
+      statusCol = sIdx >= 0 ? sIdx : (idCol === 0 ? 1 : 0);
+    }
+
+    return rows.slice(startRow).map(r => ({
+      idPesanan: String(r[idCol] === undefined || r[idCol] === null ? '' : r[idCol]).trim(),
+      status: String(r[statusCol] === undefined || r[statusCol] === null ? '' : r[statusCol]).trim()
+    })).filter(r => r.idPesanan);
+  });
+}
+
+document.getElementById('upload-run').addEventListener('click', () => {
+  const tab = document.getElementById('upload-tab').value;
+  const date = document.getElementById('upload-date').value;
+  const fileInput = document.getElementById('upload-file');
+  const resultEl = document.getElementById('upload-result');
+  const btn = document.getElementById('upload-run');
+
+  if (!tab || !date || !fileInput.files.length) {
+    resultEl.innerHTML = `<div class="result-box err">Lengkapi tab, tanggal, dan file terlebih dahulu.</div>`;
+    return;
+  }
+
+  btn.disabled = true;
+  resultEl.innerHTML = `<div class="muted">Memproses…</div>`;
+
+  let sciCount = 0;   // ID yang terbaca berformat ilmiah, mis. 5.85824E+17
+
+  parseUploadedFile(fileInput.files[0])
+    .then(records => {
+      sciCount = records.filter(r => /^\d+(\.\d+)?e\+?\d+$/i.test(r.idPesanan)).length;
+      return apiPost({ action: 'validate', tab, date, records });
+    })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      const notFound = Array.isArray(res.notFound) ? res.notFound : [];
+      const unknownStatus = Array.isArray(res.unknownStatus) ? res.unknownStatus : [];
+      const byStatus = res.byStatus || {};
+      const byStatusText = Object.keys(byStatus)
+        .map(k => `${displayStatus(k)}: ${byStatus[k]}`)
+        .join(' · ');
+
+      const tabsInfo = res.idsPerTab
+        ? Object.keys(res.idsPerTab).map(t => `${escapeHtml(t)} (${Number(res.idsPerTab[t]).toLocaleString('id-ID')} ID)`).join(', ')
+        : null;
+      const oldBackendWarn = res.idsPerTab === undefined
+        ? `<div class="muted" style="margin-bottom:8px; color:var(--danger);">⚠ Backend yang dipanggil masih versi lama (belum mencari di semua tanggal &amp; tab). Pastikan SCRIPT_URL menunjuk deployment yang sudah diperbarui.</div>`
+        : '';
+
+      resultEl.innerHTML = `<div class="result-box ok">
+        ${oldBackendWarn}
+        <strong>${res.matched || 0}</strong> pesanan berhasil diperbarui statusnya.<br>
+        <span class="muted">${byStatusText || 'Tidak ada status yang cocok.'}</span><br>
+        <span class="muted">Total dibaca dari file: ${res.totalUploaded || 0}
+        ${res.matchedElsewhere ? ' · Dicocokkan di tanggal/tab lain: ' + res.matchedElsewhere : ''}
+        ${res.matchedLoose ? ' · Dicocokkan via 15 digit awal: ' + res.matchedLoose : ''}
+        ${notFound.length ? ' · Tidak ditemukan: ' + notFound.length : ''}
+        ${unknownStatus.length ? ' · Status tidak dikenali: ' + unknownStatus.length : ''}</span>
+        ${notFound.length ? `<div class="muted" style="margin-top:8px;">ID tidak ditemukan: ${notFound.join(', ')}</div>` : ''}
+        ${notFound.length && res.sheetSampleIds && res.sheetSampleIds.length ? `<div class="muted" style="margin-top:8px;">Contoh ID di sheet (untuk dibandingkan): ${res.sheetSampleIds.join(', ')}</div>` : ''}
+        ${tabsInfo !== null ? `<div class="muted" style="margin-top:8px;">Tab yang dipindai: ${tabsInfo || '(tidak ada tab yang terbaca)'}</div>` : ''}
+        ${sciCount ? `<div class="muted" style="margin-top:8px; color:var(--danger);">⚠ ${sciCount} ID di file berformat ilmiah (mis. 5.85824E+17), digitnya sudah rusak. Ubah kolom ID Pesanan di file menjadi format Teks lalu isi ulang.</div>` : ''}
+        ${unknownStatus.length ? `<div class="muted" style="margin-top:8px;">Status tidak dikenali: ${unknownStatus.map(u => u.idPesanan + ' ("' + u.status + '")').join(', ')}</div>` : ''}
+      </div>`;
+    })
+    .catch(err => {
+      resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`;
+    })
+    .finally(() => { btn.disabled = false; });
+});
+
+/* ---------- Pengajuan ---------- */
+let pengajuanItemCounter = 0;
+let lastPengajuanList = [];
+
+(function populatePengajuanCategoryFilter() {
+  const sel = document.getElementById('pengajuan-filter-kategori');
+  if (!sel) return;
+  sel.innerHTML = '<option value="__all__">Semua kategori</option>' +
+    PENGAJUAN_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+})();
+
+function addPengajuanItemRow(prefill) {
+  pengajuanItemCounter++;
+  const id = pengajuanItemCounter;
+  const wrap = document.createElement('div');
+  wrap.className = 'item-row';
+  wrap.dataset.itemId = id;
+  wrap.innerHTML = `
+    <div class="field">
+      <label>Barang</label>
+      <select class="item-kategori">
+        ${PENGAJUAN_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field qty-field">
+      <label>Qty</label>
+      <input type="number" class="item-qty" min="1" placeholder="0">
+    </div>
+    <button type="button" class="item-remove-btn" data-remove="${id}">Hapus</button>`;
+  document.getElementById('pengajuan-items').appendChild(wrap);
+  if (prefill) {
+    if (prefill.kategori) wrap.querySelector('.item-kategori').value = prefill.kategori;
+    if (prefill.qty) wrap.querySelector('.item-qty').value = prefill.qty;
+  }
+  wrap.querySelector('[data-remove]').addEventListener('click', () => {
+    // Selalu sisakan minimal 1 baris barang
+    if (document.querySelectorAll('#pengajuan-items .item-row').length > 1) {
+      wrap.remove();
+    }
+  });
+}
+
+document.getElementById('pengajuan-add-item').addEventListener('click', () => addPengajuanItemRow());
+
+function resetPengajuanForm() {
+  document.getElementById('pengajuan-tanggal').value = '';
+  document.getElementById('pengajuan-pemohon').value = '';
+  document.getElementById('pengajuan-alamat').value = '';
+  document.getElementById('pengajuan-keterangan').value = '';
+  document.getElementById('pengajuan-items').innerHTML = '';
+  addPengajuanItemRow();
+}
+
+function collectPengajuanItems() {
+  const rows = document.querySelectorAll('#pengajuan-items .item-row');
+  const items = [];
+  rows.forEach(row => {
+    const kategori = row.querySelector('.item-kategori').value;
+    const qty = Number(row.querySelector('.item-qty').value) || 0;
+    if (kategori && qty > 0) items.push({ kategori, qty });
+  });
+  return items;
+}
+
+document.getElementById('pengajuan-submit').addEventListener('click', () => {
+  const resultEl = document.getElementById('pengajuan-result');
+  const btn = document.getElementById('pengajuan-submit');
+
+  const tanggal = document.getElementById('pengajuan-tanggal').value;
+  const pemohon = document.getElementById('pengajuan-pemohon').value.trim();
+  const alamat = document.getElementById('pengajuan-alamat').value.trim();
+  const keterangan = document.getElementById('pengajuan-keterangan').value.trim();
+  const items = collectPengajuanItems();
+
+  if (!tanggal || !pemohon || !alamat) {
+    resultEl.innerHTML = `<div class="result-box err">Lengkapi tanggal, yang mengajukan, dan alamat penyaluran.</div>`;
+    return;
+  }
+  if (!items.length) {
+    resultEl.innerHTML = `<div class="result-box err">Isi minimal 1 barang dengan qty lebih dari 0.</div>`;
+    return;
+  }
+
+  btn.disabled = true;
+  resultEl.innerHTML = `<div class="muted">Menyimpan...</div>`;
+
+  apiPost({ action: 'addPengajuan', data: { tanggal, pemohon, alamat, keterangan, items } })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      resultEl.innerHTML = `<div class="result-box ok">Pengajuan berhasil disimpan (${items.length} barang).</div>`;
+      resetPengajuanForm();
+      loadPengajuanList();
+      markNotifSeen('P|' + res.idPengajuan);
+      // Total Stock di Rekapitulasi ikut berubah, refresh datanya juga
+      loadRecap().catch(() => {});
+    })
+    .catch(err => { resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`; })
+    .finally(() => { btn.disabled = false; });
+});
+
+function loadPengajuanList() {
+  const emptyEl = document.getElementById('pengajuan-empty');
+  emptyEl.textContent = 'Memuat...';
+  emptyEl.style.display = 'block';
+
+  return api('pengajuan').then(data => {
+    if (data.error) throw new Error(data.message);
+    lastPengajuanList = data.pengajuan || [];
+    renderPengajuanTable();
+  }).catch(err => {
+    emptyEl.textContent = 'Gagal memuat: ' + err.message;
+  });
+}
+
+// Filter tanggal & kategori barang. Kalau kategori difilter, item lain
+// dalam satu pengajuan disembunyikan (bukan seluruh barisnya).
+function getFilteredPengajuan() {
+  const fromVal = document.getElementById('pengajuan-filter-from').value;
+  const toVal = document.getElementById('pengajuan-filter-to').value;
+  const kategoriFilter = document.getElementById('pengajuan-filter-kategori').value;
+  const sortOrder = document.getElementById('pengajuan-sort').value;
+
+  return lastPengajuanList
+    .filter(p => {
+      if (fromVal && p.tanggal && p.tanggal < fromVal) return false;
+      if (toVal && p.tanggal && p.tanggal > toVal) return false;
+      return true;
+    })
+    .map(p => {
+      const items = (p.items || []).filter(it => kategoriFilter === '__all__' || it.kategori === kategoriFilter);
+      return { ...p, items };
+    })
+    .filter(p => kategoriFilter === '__all__' || p.items.length > 0)
+    .sort((a, b) => {
+      const da = a.tanggal ? new Date(a.tanggal).getTime() : 0;
+      const db = b.tanggal ? new Date(b.tanggal).getTime() : 0;
+      return sortOrder === 'asc' ? da - db : db - da;
+    });
+}
+
+function renderPengajuanTable() {
+  const tbody = document.querySelector('#pengajuan-table tbody');
+  const emptyEl = document.getElementById('pengajuan-empty');
+  const filtered = getFilteredPengajuan();
+
+  tbody.innerHTML = filtered.map(p => {
+    const items = p.items || [];
+    const totalQty = items.reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
+    const pillsHtml = `<div class="pill-list">${items.map(it =>
+      `<span class="item-pill">${escapeHtml(it.kategori)}: ${Number(it.qty).toLocaleString('id-ID')}</span>`
+    ).join('')}</div>`;
+    return `
+      <tr>
+        <td>${escapeHtml(p.tanggal)}</td>
+        <td>${escapeHtml(p.pemohon)}</td>
+        <td>${escapeHtml(p.alamat)}</td>
+        <td>${pillsHtml}</td>
+        <td>${totalQty.toLocaleString('id-ID')}</td>
+        <td>${escapeHtml(p.keterangan)}</td>
+      </tr>`;
+  }).join('');
+
+  emptyEl.style.display = filtered.length ? 'none' : 'block';
+  emptyEl.textContent = filtered.length
+    ? ''
+    : (lastPengajuanList.length ? 'Tidak ada data untuk filter ini.' : 'Belum ada data pengajuan.');
+}
+
+['pengajuan-filter-from', 'pengajuan-filter-to', 'pengajuan-filter-kategori', 'pengajuan-sort'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderPengajuanTable);
+});
+
+/* ---------- Export Pengajuan (CSV / XLSX / PDF) ---------- */
+function buildPengajuanExportRows() {
+  const header = ['Tanggal', 'Yang Mengajukan', 'Alamat Penyaluran', 'Kategori Barang', 'Qty', 'Keterangan'];
+  const filtered = getFilteredPengajuan();
+  const body = [];
+  filtered.forEach(p => {
+    (p.items || []).forEach(it => {
+      body.push([p.tanggal || '', p.pemohon || '', p.alamat || '', it.kategori || '', Number(it.qty) || 0, p.keterangan || '']);
+    });
+  });
+  return { header, body };
+}
+
+function pengajuanExportFilename(ext) {
+  const from = document.getElementById('pengajuan-filter-from').value || 'semua';
+  const to = document.getElementById('pengajuan-filter-to').value || 'semua';
+  return `pengajuan-wakaf-${from}_${to}.${ext}`;
+}
+
+function exportPengajuanCSV() {
+  const { header, body } = buildPengajuanExportRows();
+  const lines = [header.join(','), ...body.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))];
+  downloadBlob(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), pengajuanExportFilename('csv'));
+}
+
+function exportPengajuanXLSX() {
+  const { header, body } = buildPengajuanExportRows();
+  const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Pengajuan');
+  XLSX.writeFile(wb, pengajuanExportFilename('xlsx'));
+}
+
+function exportPengajuanPDF() {
+  const { header, body } = buildPengajuanExportRows();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+  doc.setFontSize(14);
+  doc.text('Daftar Pengajuan Pengeluaran Barang', 14, 16);
+  doc.setFontSize(10);
+  const from = document.getElementById('pengajuan-filter-from').value || '-';
+  const to = document.getElementById('pengajuan-filter-to').value || '-';
+  doc.text(`Rentang: ${from} s.d. ${to}`, 14, 22);
+  doc.autoTable({ head: [header], body: body, startY: 28, styles: { fontSize: 8 } });
+  doc.save(pengajuanExportFilename('pdf'));
+}
+
+document.getElementById('pengajuan-export-btn').addEventListener('click', () => {
+  const format = document.getElementById('pengajuan-export-format').value;
+  if (format === 'csv') exportPengajuanCSV();
+  else if (format === 'xlsx') exportPengajuanXLSX();
+  else if (format === 'pdf') exportPengajuanPDF();
+
+  const from = document.getElementById('pengajuan-filter-from').value;
+  const to = document.getElementById('pengajuan-filter-to').value;
+  logHistoryEvent('export', `Pengajuan ${format.toUpperCase()} (${from || 'semua'} s.d. ${to || 'semua'})`);
+});
+
+/* ---------- Tambah Stock manual ---------- */
+let lastStockAdditions = [];
+
+(function initStockAddForm() {
+  const sel = document.getElementById('stock-add-kategori');
+  sel.innerHTML = PENGAJUAN_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+  document.getElementById('stock-add-tanggal').value = toISODate(new Date());
+})();
+
+function renderStockAdditions() {
+  const tbody = document.querySelector('#stock-add-table tbody');
+  const emptyEl = document.getElementById('stock-add-empty');
+  tbody.innerHTML = lastStockAdditions.map(s => `
+    <tr>
+      <td>${escapeHtml(s.tanggal)}</td>
+      <td>${escapeHtml(s.kategori)}</td>
+      <td>${Number(s.qty).toLocaleString('id-ID')}</td>
+      <td>${escapeHtml(s.penambah)}</td>
+      <td>${escapeHtml(s.keterangan)}</td>
+    </tr>`).join('');
+  emptyEl.style.display = lastStockAdditions.length ? 'none' : 'block';
+}
+
+function loadStockAdditions() {
+  return api('stockAdditions').then(data => {
+    if (data.error) throw new Error(data.message);
+    lastStockAdditions = data.stockAdditions || [];
+    renderStockAdditions();
+  }).catch(() => { /* riwayat bersifat tambahan, abaikan error */ });
+}
+
+document.getElementById('stock-add-submit').addEventListener('click', () => {
+  const resultEl = document.getElementById('stock-add-result');
+  const btn = document.getElementById('stock-add-submit');
+
+  const data = {
+    tanggal: document.getElementById('stock-add-tanggal').value,
+    kategori: document.getElementById('stock-add-kategori').value,
+    qty: Number(document.getElementById('stock-add-qty').value) || 0,
+    penambah: document.getElementById('stock-add-oleh').value.trim(),
+    keterangan: document.getElementById('stock-add-keterangan').value.trim()
+  };
+
+  if (!data.tanggal || !data.kategori || data.qty <= 0) {
+    resultEl.innerHTML = `<div class="result-box err">Lengkapi tanggal, barang, dan qty (lebih dari 0).</div>`;
+    return;
+  }
+
+  btn.disabled = true;
+  resultEl.innerHTML = `<div class="muted">Menyimpan...</div>`;
+
+  apiPost({ action: 'addStock', data })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      resultEl.innerHTML = `<div class="result-box ok">Stock siap distribusi ${escapeHtml(data.kategori)} bertambah ${data.qty.toLocaleString('id-ID')}.</div>`;
+      document.getElementById('stock-add-qty').value = '';
+      document.getElementById('stock-add-keterangan').value = '';
+      logHistoryEvent('stock', `${data.kategori}: +${data.qty}`);
+      return Promise.all([loadRecap(), loadStockAdditions()]);
+    })
+    .catch(err => { resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`; })
+    .finally(() => { btn.disabled = false; });
+});
+
+/* ---------- Riwayat (Laporan) ---------- */
+const HISTORY_KEY = 'wakaf_dashboard_history';
+
+function logHistoryEvent(type, detail) {
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch (e) { history = []; }
+  history.unshift({ time: new Date().toISOString(), type, detail: detail || '' });
+  if (history.length > 200) history = history.slice(0, 200);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) { /* abaikan kalau storage penuh */ }
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch (e) { return []; }
+}
+
+function renderLaporan() {
+  const history = getHistory();
+  const refreshCount = history.filter(h => h.type === 'refresh').length;
+  const exportCount = history.filter(h => h.type === 'export').length;
+
+  document.getElementById('laporan-total-refresh').textContent = refreshCount.toLocaleString('id-ID');
+  document.getElementById('laporan-total-export').textContent = exportCount.toLocaleString('id-ID');
+  document.getElementById('laporan-last-activity').textContent = history.length
+    ? new Date(history[0].time).toLocaleString('id-ID')
+    : '—';
+
+  const tbody = document.querySelector('#laporan-table tbody');
+  const emptyEl = document.getElementById('laporan-empty');
+  const label = { refresh: 'Refresh data', export: 'Export data', stock: 'Tambah stock' };
+
+  tbody.innerHTML = history.map(h => `
+    <tr>
+      <td>${new Date(h.time).toLocaleString('id-ID')}</td>
+      <td>${label[h.type] || h.type}</td>
+      <td>${escapeHtml(h.detail) || '-'}</td>
+    </tr>`).join('');
+  emptyEl.style.display = history.length ? 'none' : 'block';
+}
+
+document.getElementById('laporan-clear-btn').addEventListener('click', () => {
+  localStorage.removeItem(HISTORY_KEY);
+  renderLaporan();
+});
+
+/* ---------- Refresh & error handling ---------- */
+function showTopError(err) {
+  document.getElementById('last-sync').textContent = 'Gagal sync: ' + err.message;
+}
+
+function refreshAll() {
+  document.getElementById('last-sync').textContent = 'Menyinkronkan…';
+  loadStockAdditions();
+  return Promise.all([loadRecap(), document.getElementById('daily-date').value ? loadDaily() : Promise.resolve()])
+    .then(() => {
+      document.getElementById('last-sync').textContent =
+        'Sync terakhir: ' + new Date().toLocaleTimeString('id-ID');
+      logHistoryEvent('refresh', '');
+    })
+    .catch(showTopError);
+}
+
+document.getElementById('refresh-btn').addEventListener('click', refreshAll);
+
+/* ---------- Init ---------- */
+populateTabSelects()
+  .then(refreshAll)
+  .catch(showTopError);
+
+// Refresh dilakukan manual lewat tombol Refresh (tidak ada auto-refresh berkala).
+
+/* ---------- Komplain ---------- */
+let selectedOrder = null; // { idPesanan, namaSertifikat, alamat, tab, resi }
+let lastKomplainList = [];
+
+function escapeHtml(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function base64ToBlob(base64, mimeType) {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+}
+
+// Download lampiran milik SATU komplain lewat backend (action "downloadAttachment").
+function downloadKomplainAttachment(rowNumber, btn) {
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Mengunduh…';
+
+  api('downloadAttachment', { rowNumber })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+
+      // File terlalu besar -> buka link Drive langsung
+      if (res.tooLarge) {
+        window.open(res.url, '_blank', 'noopener');
+        return;
+      }
+      if (!res.base64) {
+        throw new Error('Backend belum di-deploy versi terbaru (Manage deployments → New version).');
+      }
+
+      const blob = base64ToBlob(res.base64, res.mimeType);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.filename || 'lampiran';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    })
+    .catch(err => alert('Gagal mengunduh lampiran: ' + err.message))
+    .finally(() => {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+    });
+}
+
+document.getElementById('komplain-search-btn').addEventListener('click', () => {
+  const q = document.getElementById('komplain-search-id').value.trim();
+  const resultsEl = document.getElementById('komplain-search-results');
+  if (q.length < 3) {
+    resultsEl.textContent = 'Ketik minimal 3 karakter.';
+    return;
+  }
+  resultsEl.textContent = 'Mencari...';
+  api('searchOrders', { q }).then(data => {
+    const results = data.results || [];
+    if (!results.length) {
+      resultsEl.innerHTML = 'Tidak ditemukan.';
+      return;
+    }
+    resultsEl.innerHTML = results.map((r, i) => `
+      <div style="padding:8px 0; border-bottom:1px solid var(--border); cursor:pointer;" data-idx="${i}" class="order-pick">
+        <b>${escapeHtml(r.idPesanan)}</b> — ${escapeHtml(r.namaSertifikat || '')} · ${escapeHtml(r.tanggal || '')} · tab ${escapeHtml(r.tab)}
+      </div>`).join('');
+    resultsEl.querySelectorAll('.order-pick').forEach(el => {
+      el.addEventListener('click', () => {
+        selectedOrder = results[Number(el.dataset.idx)];
+        resultsEl.innerHTML = `<span style="color:var(--green);">
+          ✓ Ter-link: <b>${escapeHtml(selectedOrder.idPesanan)}</b> — ${escapeHtml(selectedOrder.namaSertifikat || '(nama tidak ada di data)')}
+          ${selectedOrder.alamat ? ' · ' + escapeHtml(selectedOrder.alamat) : ''}
+        </span>`;
+      });
+    });
+  }).catch(err => { resultsEl.textContent = 'Gagal mencari: ' + err.message; });
+});
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('komplain-submit').addEventListener('click', () => {
+  const resultEl = document.getElementById('komplain-result');
+  const btn = document.getElementById('komplain-submit');
+
+  if (!selectedOrder) {
+    resultEl.innerHTML = `<div class="result-box err">Cari dan pilih ID Pesanan dulu — identitas donatur ditarik otomatis dari situ.</div>`;
+    return;
+  }
+
+  // Identitas donatur dibangun otomatis dari data pesanan
+  const identitasDonatur = [selectedOrder.namaSertifikat, selectedOrder.alamat, selectedOrder.idPesanan]
+    .filter(Boolean).join(' / ');
+
+  const data = {
+    tanggalPelaporan: document.getElementById('komplain-tanggal-lapor').value,
+    identitasDonatur,
+    kategori: document.getElementById('komplain-kategori').value,
+    kronologi: document.getElementById('komplain-kronologi').value,
+    idPesananRef: selectedOrder.idPesanan
+  };
+
+  btn.disabled = true;
+  resultEl.innerHTML = `<div class="muted">Menyimpan...</div>`;
+
+  apiPost({ action: 'addComplaint', data })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      resultEl.innerHTML = `<div class="result-box ok">Komplain berhasil disimpan (status: Pending). Lanjutkan penanganannya dari tabel di bawah.</div>`;
+      document.getElementById('komplain-tanggal-lapor').value = '';
+      document.getElementById('komplain-kronologi').value = '';
+      document.getElementById('komplain-search-id').value = '';
+      document.getElementById('komplain-search-results').innerHTML = '';
+      selectedOrder = null;
+      loadKomplainList();
+      markNotifSeen('K|' + res.rowNumber);
+    })
+    .catch(err => { resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`; })
+    .finally(() => { btn.disabled = false; });
+});
+
+/* ---------- Tindak Lanjuti ---------- */
+function openHandlingPanel(rowNumber) {
+  const c = lastKomplainList.find(x => x.rowNumber === rowNumber);
+  if (!c) return;
+
+  document.getElementById('komplain-handling-panel').style.display = 'block';
+  document.getElementById('komplain-handling-panel').dataset.rowNumber = rowNumber;
+  document.getElementById('komplain-handling-context').innerHTML =
+    `Menangani komplain: <b>${escapeHtml(c.IDENTITAS_DONATUR) || '-'}</b>` +
+    (c.ID_PESANAN_REF ? ` · ID Pesanan: <b>${escapeHtml(c.ID_PESANAN_REF)}</b>` : '') +
+    (c.KATEGORI ? ` · Kategori: ${escapeHtml(c.KATEGORI)}` : '');
+
+  // Tampilkan lampiran yang sudah ada (kalau ada) supaya bisa dicek/diunduh.
+  const existingEl = document.getElementById('komplain-handling-existing-attachment');
+  if (c.LAMPIRAN) {
+    const namaFile = c.LAMPIRAN_NAMA || 'Lampiran';
+    existingEl.innerHTML = `
+      <div class="attachment-box">
+        <span class="attachment-name">📎 Lampiran saat ini: <b>${escapeHtml(namaFile)}</b></span>
+        <button type="button" class="download-btn" id="handling-download-btn">⬇ Unduh</button>
+      </div>`;
+    document.getElementById('handling-download-btn').addEventListener('click', (ev) => {
+      downloadKomplainAttachment(rowNumber, ev.currentTarget);
+    });
+  } else {
+    existingEl.innerHTML = '';
+  }
+
+  document.getElementById('handling-verifikasi').value = c.HASIL_VERIFIKASI || '';
+  document.getElementById('handling-tindak-lanjut').value = c.TINDAK_LANJUT || '';
+  document.getElementById('handling-keterangan').value = c.KETERANGAN || '';
+  document.getElementById('handling-status').value = 'Selesai';
+  document.getElementById('handling-pic').value = c.PIC || '';
+  document.getElementById('handling-tanggal').value = '';
+  document.getElementById('handling-file').value = '';
+  document.getElementById('handling-result').innerHTML = '';
+
+  document.getElementById('komplain-handling-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('handling-cancel').addEventListener('click', () => {
+  document.getElementById('komplain-handling-panel').style.display = 'none';
+});
+
+document.getElementById('handling-submit').addEventListener('click', () => {
+  const panel = document.getElementById('komplain-handling-panel');
+  const rowNumber = panel.dataset.rowNumber;
+  const resultEl = document.getElementById('handling-result');
+  const btn = document.getElementById('handling-submit');
+
+  const data = {
+    hasilVerifikasi: document.getElementById('handling-verifikasi').value,
+    tindakLanjut: document.getElementById('handling-tindak-lanjut').value,
+    keterangan: document.getElementById('handling-keterangan').value,
+    status: document.getElementById('handling-status').value,
+    pic: document.getElementById('handling-pic').value,
+    tanggalPenanganan: document.getElementById('handling-tanggal').value
+  };
+
+  const fileInput = document.getElementById('handling-file');
+  const file = fileInput.files[0];
+
+  btn.disabled = true;
+  resultEl.innerHTML = `<div class="muted">Menyimpan...</div>`;
+
+  apiPost({ action: 'updateComplaintHandling', rowNumber, data })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      if (file) {
+        return fileToBase64(file).then(base64 =>
+          apiPost({ action: 'uploadAttachment', rowNumber, filename: file.name, mimeType: file.type, base64 })
+        );
+      }
+      return null;
+    })
+    .then(uploadRes => {
+      if (uploadRes && uploadRes.error) throw new Error(uploadRes.message);
+      resultEl.innerHTML = `<div class="result-box ok">Penanganan berhasil disimpan.</div>`;
+      loadKomplainList();
+      setTimeout(() => { panel.style.display = 'none'; }, 800);
+    })
+    .catch(err => { resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`; })
+    .finally(() => { btn.disabled = false; });
+});
+
+/* ---------- Filter Komplain ---------- */
+(function populateKomplainCategoryFilter() {
+  const sel = document.getElementById('komplain-filter-kategori');
+  if (!sel) return;
+  sel.innerHTML = '<option value="__all__">Semua kategori</option>' +
+    KOMPLAIN_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+})();
+
+function komplainDateStr(val) {
+  if (!val) return '';
+  if (val instanceof Date) return toISODate(val);
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? String(val) : toISODate(d);
+}
+
+function getFilteredKomplain() {
+  const fromVal = document.getElementById('komplain-filter-from').value;
+  const toVal = document.getElementById('komplain-filter-to').value;
+  const kategoriFilter = document.getElementById('komplain-filter-kategori').value;
+  const statusFilter = document.getElementById('komplain-filter-status').value;
+  const searchQ = document.getElementById('komplain-filter-search').value.trim().toLowerCase();
+  const sortOrder = document.getElementById('komplain-sort').value;
+
+  return lastKomplainList
+    .filter(c => {
+      const tglStr = komplainDateStr(c.TANGGAL_PELAPORAN);
+      if (fromVal && tglStr && tglStr < fromVal) return false;
+      if (toVal && tglStr && tglStr > toVal) return false;
+
+      if (kategoriFilter !== '__all__' && c.KATEGORI !== kategoriFilter) return false;
+
+      if (statusFilter !== '__all__') {
+        const isDone = /selesai/i.test(String(c.STATUS || ''));
+        if (statusFilter === 'Selesai' && !isDone) return false;
+        if (statusFilter === 'Pending' && isDone) return false;
+      }
+
+      if (searchQ) {
+        const haystack = [c.IDENTITAS_DONATUR, c.KRONOLOGI, c.ID_PESANAN_REF]
+          .map(v => String(v || '').toLowerCase()).join(' ');
+        if (!haystack.includes(searchQ)) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      const da = a.TANGGAL_PELAPORAN ? new Date(a.TANGGAL_PELAPORAN).getTime() : 0;
+      const db = b.TANGGAL_PELAPORAN ? new Date(b.TANGGAL_PELAPORAN).getTime() : 0;
+      return sortOrder === 'asc' ? da - db : db - da;
+    });
+}
+
+function renderKomplainTable() {
+  const tbody = document.querySelector('#komplain-table tbody');
+  const emptyEl = document.getElementById('komplain-empty');
+  const filtered = getFilteredKomplain();
+
+  tbody.innerHTML = filtered.map(c => {
+    const attachmentCell = c.LAMPIRAN
+      ? `<button type="button" class="download-btn" data-row="${c.rowNumber}"
+           title="${escapeHtml(c.LAMPIRAN_NAMA || 'Lampiran')}">⬇ Unduh</button>`
+      : `<span class="no-attachment">Belum ada</span>`;
+
+    return `
+    <tr>
+      <td>${escapeHtml(komplainDateStr(c.TANGGAL_PELAPORAN))}</td>
+      <td class="wrap-cell">${escapeHtml(c.IDENTITAS_DONATUR)}</td>
+      <td>${escapeHtml(c.KATEGORI)}</td>
+      <td class="wrap-cell">${escapeHtml(c.KRONOLOGI)}</td>
+      <td class="wrap-cell">${escapeHtml(c.HASIL_VERIFIKASI)}</td>
+      <td class="wrap-cell">${escapeHtml(c.TINDAK_LANJUT)}</td>
+      <td class="wrap-cell">${escapeHtml(c.KETERANGAN)}</td>
+      <td>${statusPill(c.STATUS)}</td>
+      <td>${escapeHtml(c.PIC)}</td>
+      <td>${attachmentCell}</td>
+      <td><button data-row="${c.rowNumber}" class="handling-btn">Tindak Lanjuti</button></td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('.handling-btn').forEach(btn => {
+    btn.addEventListener('click', () => openHandlingPanel(Number(btn.dataset.row)));
+  });
+  tbody.querySelectorAll('.download-btn').forEach(btn => {
+    btn.addEventListener('click', () => downloadKomplainAttachment(Number(btn.dataset.row), btn));
+  });
+
+  emptyEl.style.display = filtered.length ? 'none' : 'block';
+  emptyEl.textContent = filtered.length
+    ? ''
+    : (lastKomplainList.length ? 'Tidak ada data untuk filter ini.' : 'Belum ada data komplain.');
+}
+
+['komplain-filter-from', 'komplain-filter-to', 'komplain-filter-kategori', 'komplain-filter-status', 'komplain-sort'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', renderKomplainTable);
+});
+(function () {
+  const el = document.getElementById('komplain-filter-search');
+  if (el) el.addEventListener('input', renderKomplainTable);
+})();
+
+function loadKomplainList() {
+  const emptyEl = document.getElementById('komplain-empty');
+  emptyEl.textContent = 'Memuat...';
+  emptyEl.style.display = 'block';
+
+  return api('complaints').then(data => {
+    if (data.error) throw new Error(data.message);
+    lastKomplainList = data.complaints || [];
+    renderKomplainTable();
+  }).catch(err => {
+    emptyEl.textContent = 'Gagal memuat: ' + err.message;
+  });
+}
+
+/* ---------- Notifikasi: bunyi "ring" untuk komplain / pengajuan baru ---------- */
+// Dashboard mengecek data komplain & pengajuan tiap 30 detik. Item yang
+// belum pernah "dilihat" browser ini dianggap baru -> bunyi ring SEKALI,
+// lonceng bergoyang, badge merah muncul. Saat pertama kali dibuka di sebuah
+// browser, semua data yang sudah ada dianggap sudah dilihat (tanpa bunyi).
+const NOTIF_SEEN_KEY = 'wakaf_notif_seen';
+const NOTIF_ITEMS_KEY = 'wakaf_notif_items';
+const NOTIF_SOUND_KEY = 'wakaf_notif_sound';
+const NOTIF_POLL_MS = 30000;
+const BASE_TITLE = document.title;
+
+let audioCtx = null;
+let notifChecking = false;
+let notifPendingSilent = false;
+let pendingRing = false; // bunyi tertunda: menunggu browser "membuka kunci" audio
+
+function lsGet(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return v === null || v === undefined ? fallback : v;
+  } catch (e) { return fallback; }
+}
+
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* abaikan */ }
+}
+
+/* --- Suara (Web Audio API, tanpa file audio) --- */
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  return audioCtx;
+}
+
+// Browser memblokir suara otomatis sampai pengguna berinteraksi. Klik/ketik
+// sekali sudah cukup untuk membuka kunci; bunyi tertunda langsung dimainkan.
+['click', 'keydown', 'touchstart'].forEach(evt => {
+  document.addEventListener(evt, () => {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (pendingRing) { pendingRing = false; playRingNow(); }
+      }).catch(() => {});
+    } else if (pendingRing) {
+      pendingRing = false;
+      playRingNow();
+    }
+  }, { capture: true, passive: true });
+});
+
+function playRing() {
+  if (!lsGet(NOTIF_SOUND_KEY, true)) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+
+  if (ctx.state === 'suspended') {
+    pendingRing = true;
+    ctx.resume().then(() => {
+      if (pendingRing) { pendingRing = false; playRingNow(); }
+    }).catch(() => {});
+    return;
+  }
+
+  playRingNow();
+}
+
+function playRingNow() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // "ring-ring": dua dentingan bel, masing-masing dua nada (dasar + harmonik)
+  [0, 0.5].forEach(offset => {
+    [880, 1320].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = now + offset;
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.35 : 0.15, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.47);
+    });
+  });
+}
+
+function shakeBell() {
+  const b = document.getElementById('notif-btn');
+  b.classList.remove('ringing');
+  void b.offsetWidth; // restart animasi
+  b.classList.add('ringing');
+}
+
+/* --- Identitas item (supaya tiap komplain/pengajuan hanya berbunyi sekali) --- */
+function complaintKey(c) {
+  // Berdasarkan nomor baris di sheet -> stabil, dan sama dengan rowNumber
+  // yang dikembalikan addComplaint().
+  return 'K|' + c.rowNumber;
+}
+function pengajuanKey(p) {
+  return 'P|' + p.idPengajuan;
+}
+
+// Tandai item sebagai "sudah dilihat" langsung setelah user sendiri
+// menyimpan, supaya submission sendiri tidak ikut berbunyi.
+function markNotifSeen(key) {
+  const seen = new Set(lsGet(NOTIF_SEEN_KEY, []) || []);
+  seen.add(key);
+  lsSet(NOTIF_SEEN_KEY, Array.from(seen));
+}
+
+/* --- Cek data baru --- */
+function checkNotifications(opts) {
+  opts = opts || {};
+
+  if (notifChecking) {
+    if (opts.silent) notifPendingSilent = true;
+    return Promise.resolve();
+  }
+  notifChecking = true;
+
+  return Promise.all([api('complaints'), api('pengajuan')])
+    .then(([cRes, pRes]) => {
+      if (!cRes || !pRes || cRes.error || pRes.error) return;
+
+      const current = [];
+      (cRes.complaints || []).forEach(c => {
+        current.push({
+          key: complaintKey(c), type: 'komplain', title: 'Komplain baru',
+          detail: [c.KATEGORI, c.IDENTITAS_DONATUR].filter(Boolean).join(' · ') || '-'
+        });
+      });
+      (pRes.pengajuan || []).forEach(p => {
+        const total = (p.items || []).reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
+        current.push({
+          key: pengajuanKey(p), type: 'pengajuan', title: 'Pengajuan baru',
+          detail: (p.pemohon || '-') + ' · ' + total.toLocaleString('id-ID') + ' pcs'
+        });
+      });
+
+      const seenList = lsGet(NOTIF_SEEN_KEY, null);
+      const seen = new Set(seenList || []);
+
+      // Pertama kali dibuka di browser ini, atau setelah input sendiri (silent):
+      // tandai semua data yang ada sebagai sudah dilihat, tanpa bunyi.
+      if (seenList === null || opts.silent) {
+        current.forEach(i => seen.add(i.key));
+        lsSet(NOTIF_SEEN_KEY, Array.from(seen));
+        return;
+      }
+
+      const fresh = current.filter(i => !seen.has(i.key));
+      if (!fresh.length) return;
+
+      fresh.forEach(i => seen.add(i.key));
+      lsSet(NOTIF_SEEN_KEY, Array.from(seen));
+
+      const items = lsGet(NOTIF_ITEMS_KEY, []);
+      const nowIso = new Date().toISOString();
+      fresh.forEach(i => items.unshift({ type: i.type, title: i.title, detail: i.detail, time: nowIso, read: false }));
+      lsSet(NOTIF_ITEMS_KEY, items.slice(0, 30));
+
+      renderNotifications();
+      playRing();   // sekali per pengecekan, walau ada beberapa item baru
+      shakeBell();
+    })
+    .catch(() => { /* jaringan/Apps Script error: coba lagi di putaran berikutnya */ })
+    .finally(() => {
+      notifChecking = false;
+      if (notifPendingSilent) {
+        notifPendingSilent = false;
+        checkNotifications({ silent: true });
+      }
+    });
+}
+
+/* --- Tampilan lonceng, badge, dan daftar --- */
+function renderNotifications() {
+  const items = lsGet(NOTIF_ITEMS_KEY, []);
+  const unread = items.filter(i => !i.read).length;
+
+  const badge = document.getElementById('notif-badge');
+  badge.style.display = unread ? 'flex' : 'none';
+  badge.textContent = unread > 9 ? '9+' : String(unread);
+  document.title = unread ? '(' + unread + ') ' + BASE_TITLE : BASE_TITLE;
+
+  const listEl = document.getElementById('notif-list');
+  if (!items.length) {
+    listEl.innerHTML = '<div class="notif-empty">Belum ada notifikasi.</div>';
+    return;
+  }
+
+  listEl.innerHTML = items.map((i, idx) => `
+    <div class="notif-item${i.read ? '' : ' unread'}" data-idx="${idx}">
+      <div class="notif-icon">${i.type === 'komplain' ? '✉' : '📤'}</div>
+      <div>
+        <div class="notif-title">${escapeHtml(i.title)}</div>
+        <div class="notif-detail">${escapeHtml(i.detail)}</div>
+        <div class="notif-time">${new Date(i.time).toLocaleString('id-ID')}</div>
+      </div>
+    </div>`).join('');
+
+  listEl.querySelectorAll('.notif-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const all = lsGet(NOTIF_ITEMS_KEY, []);
+      const it = all[Number(el.dataset.idx)];
+      if (!it) return;
+      it.read = true;
+      lsSet(NOTIF_ITEMS_KEY, all);
+      renderNotifications();
+      document.getElementById('notif-panel').style.display = 'none';
+      goToView(it.type === 'komplain' ? 'komplain' : 'pengajuan');
+    });
+  });
+}
+
+function renderSoundToggle() {
+  const on = lsGet(NOTIF_SOUND_KEY, true);
+  document.getElementById('notif-sound-toggle').textContent = on ? '🔊 Suara: On' : '🔇 Suara: Off';
+}
+
+const notifPanel = document.getElementById('notif-panel');
+
+document.getElementById('notif-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  notifPanel.style.display = notifPanel.style.display === 'none' ? 'block' : 'none';
+});
+notifPanel.addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => { notifPanel.style.display = 'none'; });
+
+document.getElementById('notif-mark-all').addEventListener('click', () => {
+  const items = lsGet(NOTIF_ITEMS_KEY, []);
+  items.forEach(i => { i.read = true; });
+  lsSet(NOTIF_ITEMS_KEY, items);
+  renderNotifications();
+});
+
+document.getElementById('notif-sound-toggle').addEventListener('click', () => {
+  const nowOn = !lsGet(NOTIF_SOUND_KEY, true);
+  lsSet(NOTIF_SOUND_KEY, nowOn);
+  renderSoundToggle();
+  if (nowOn) playRing(); // sekalian sebagai tes suara
+});
+
+renderNotifications();
+renderSoundToggle();
+checkNotifications();
+setInterval(checkNotifications, NOTIF_POLL_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNotifications(); });
+</script>
+
+</body>
+</html>
